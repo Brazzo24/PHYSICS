@@ -12,6 +12,11 @@
 
 Requires `numpy scipy matplotlib pandas`, plus OpenModelica (`omc`) if Python should compile and run the models. Results simulated in OMEdit can be loaded directly instead.
 
+## Multi-file libraries (CamtrainLib)
+`OMRunner` accepts a list of files, loaded in that order:
+`OMRunner(['../openmodelica/GearMeshBenchmark.mo', '../openmodelica/CamtrainLib/package.mo'], 'CamtrainLib.Systems.L3_FullCamtrain')`.
+Components nested in assemblies (`bankL.idler.bearing`, …) are found automatically. `CrankDrive` and `CamTorque` are registered, and the order analysis uses `env.crankAngle` as reference. See `Camtrain_Calibration_Levels.ipynb`.
+
 ## Workflow
 1. **Model.** Assemble the components in Modelica and expose the parameters you want to vary as top-level parameters.
 2. **Run.** `OMRunner(mo, model).build()` compiles once. `simulate(overrides={...})` then re-runs in about 0.1–2 s without recompiling. Alternatively, simulate in OMEdit and load the result with `OMResult('..._res.mat')`.

@@ -174,9 +174,13 @@ class OMRunner:
     """
 
     def __init__(self, mo_file, model, workdir=None, omc=None, libs=()):
-        self.mo_file = os.path.abspath(mo_file)
+        """mo_file: one file, or a list of files loaded in that order
+        (e.g. ['GearMeshBenchmark.mo', 'CamtrainLib/package.mo'])."""
+        files = [mo_file] if isinstance(mo_file, str) else list(mo_file)
+        self.mo_files = [os.path.abspath(f) for f in files]
+        self.mo_file = self.mo_files[-1]
         self.model = model
-        self.workdir = os.path.abspath(workdir or os.path.join(os.path.dirname(self.mo_file), 'om_build'))
+        self.workdir = os.path.abspath(workdir or os.path.join(os.path.dirname(self.mo_files[0]), 'om_build'))
         self.omc = omc or os.environ.get('OMC_PATH') or shutil.which('omc') or _find_omc()
         self.libs = libs
         os.makedirs(self.workdir, exist_ok=True)
@@ -197,8 +201,8 @@ class OMRunner:
         """Compile the model (needed once, and after editing the .mo file)."""
         libs = ''.join(f'loadModel({l}); getErrorString();\n' for l in self.libs)
         opt = 'setCommandLineOptions("--linearizationDumpLanguage=python"); getErrorString();\n' if linearize_python else ''
-        log = self._omc(f'{libs}{opt}loadFile("{self.mo_file}"); getErrorString();\n'
-                        f'buildModel({self.model}); getErrorString();\n')
+        loads = ''.join(f'loadFile("{f}"); getErrorString();\n' for f in self.mo_files)
+        log = self._omc(f'{libs}{opt}{loads}buildModel({self.model}); getErrorString();\n')
         if not os.path.exists(self.exe):
             raise RuntimeError('build failed:\n' + log[-3000:])
         return log
@@ -425,9 +429,12 @@ class System:
         self.components.sort(key=lambda c: (c.ctype.group, c.name))
         self.reference = reference
         if reference is None:
-            src = self.by_type('ConstantSpeed')
-            if src:
-                self.reference = f'{src[0].name}.frame.phi'
+            if res.has('env.crankAngle'):            # CamtrainLib: nominal crank angle
+                self.reference = 'env.crankAngle'
+            else:
+                src = self.by_group('source')
+                if src:
+                    self.reference = f'{src[0].name}.frame.phi'
 
     def by_type(self, tname):
         return [c for c in self.components if c.ctype.name == tname]
@@ -969,3 +976,5 @@ register(ComponentType('PointMass', ('u', 'v', 'du', 'dv', 'm'), exclude=('w',),
 register(ComponentType('SineAngleTorque', ('T', 'A', 'Omega'), metrics=load_metrics, group='load', priority=30))
 register(ComponentType('ConstantTorque', ('T', 'frame.t'), exclude=('A',), metrics=load_metrics, group='load', priority=20))
 register(ComponentType('ConstantSpeed', ('Omega', 'frame.phi'), exclude=('A',), group='source', priority=10))
+register(ComponentType('CrankDrive', ('nominalAngle', 'frame.phi'), group='source', priority=11))
+register(ComponentType('CamTorque', ('T', 'Tapplied', 'shaftAngle_deg'), metrics=load_metrics, group='load', priority=35))

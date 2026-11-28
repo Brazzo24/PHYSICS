@@ -5,6 +5,7 @@ package GearMeshBenchmark
   constant Real pi = 3.141592653589793;
 
   annotation (
+    version="1.0.0",
     preferredView="info",
     Documentation(info="<html>
 <p>Planar (2D) re-implementation of the ValDyn benchmark models from
@@ -28,6 +29,7 @@ Modelica.Mechanics).</li>
 <li><code>Examples.Stage2</code>: gear 2 rides on a non-rotating shaft through a radial bearing with clearance;
 shaft ends on non-linear Block/Case supports; load 10*sin(driver angle). Mask values (does not match ValDyn).</li>
 <li><code>Examples.Stage2Calibrated</code>: Stage 2 with backlash 0.012 mm and mesh stiffness 25000 N/mm.</li>
+<li><code>Examples.GearTrain3</code>: camtrain-like demo (crank gear, idler on a bearing with clearance, cam gear, elastic camshaft, cam torque).</li>
 </ul>
 <p>Recommended simulation settings: DASSL, tolerance 1e-8, output interval 1 us (Stage 1) / 2 us (Stage 2),
 see the <code>experiment</code> annotations.</p>
@@ -186,12 +188,12 @@ see the <code>experiment</code> annotations.</p>
       parameter Real J(unit="kg.m2") "polar inertia";
       parameter Real w0(unit="rad/s") = 0 "initial angular velocity";
       Frame frame annotation (Placement(transformation(extent={{-10,-10},{10,10}})));
-      Real u(unit="m", start=0, fixed=true);
-      Real v(unit="m", start=0, fixed=true);
-      Real phi(unit="rad", start=0, fixed=true);
-      Real du(unit="m/s", start=0, fixed=true);
-      Real dv(unit="m/s", start=0, fixed=true);
-      Real w(unit="rad/s", start=w0, fixed=true);
+      Real u(unit="m", start=0, fixed=true, stateSelect=StateSelect.prefer);
+      Real v(unit="m", start=0, fixed=true, stateSelect=StateSelect.prefer);
+      Real phi(unit="rad", start=0, fixed=true, stateSelect=StateSelect.prefer);
+      Real du(unit="m/s", start=0, fixed=true, stateSelect=StateSelect.prefer);
+      Real dv(unit="m/s", start=0, fixed=true, stateSelect=StateSelect.prefer);
+      Real w(unit="rad/s", start=w0, fixed=true, stateSelect=StateSelect.prefer);
     equation
       frame.u = u; frame.v = v; frame.phi = phi;
       der(u) = du; der(v) = dv; der(phi) = w;
@@ -205,10 +207,10 @@ see the <code>experiment</code> annotations.</p>
     model PointMass "Translational node (no rotational dof, phi = 0)"
       parameter Real m(unit="kg");
       Frame frame annotation (Placement(transformation(extent={{-10,-10},{10,10}})));
-      Real u(unit="m", start=0, fixed=true);
-      Real v(unit="m", start=0, fixed=true);
-      Real du(unit="m/s", start=0, fixed=true);
-      Real dv(unit="m/s", start=0, fixed=true);
+      Real u(unit="m", start=0, fixed=true, stateSelect=StateSelect.prefer);
+      Real v(unit="m", start=0, fixed=true, stateSelect=StateSelect.prefer);
+      Real du(unit="m/s", start=0, fixed=true, stateSelect=StateSelect.prefer);
+      Real dv(unit="m/s", start=0, fixed=true, stateSelect=StateSelect.prefer);
     equation
       frame.u = u; frame.v = v; frame.phi = 0;
       der(u) = du; der(v) = dv;
@@ -347,19 +349,22 @@ see the <code>experiment</code> annotations.</p>
       Real Tf(unit="N.m") "friction torque on outer ring";
     protected
       Real Fn_c;
-      Real cy = if mode == 2 then 0 else clr;
+      Real drx "der(rx); kept outside the if-expressions so that clr stays a run-time parameter";
+      Real dry;
     equation
       rx = frame_b.u - frame_a.u;
       ry = frame_b.v - frame_a.v;
+      drx = der(rx);
+      dry = der(ry);
       r = sqrt(rx^2 + ry^2 + 1e-24);
-      Fn_c = if r > clr then max(k*(r - clr) + c*(rx*der(rx) + ry*der(ry))/r, 0) else 0;
+      Fn_c = if r > clr then max(k*(r - clr) + c*(rx*drx + ry*dry)/r, 0) else 0;
       if mode == 0 then
         Fx = -Fn_c*rx/r;
         Fy = -Fn_c*ry/r;
       else
-        Fx = if rx > clr then -(k*(rx - clr) + c*der(rx)) elseif rx < -clr then -(k*(rx + clr) + c*der(rx)) else 0;
-        Fy = if mode == 2 then -(k*ry + c*der(ry)) else
-             (if ry > cy then -(k*(ry - cy) + c*der(ry)) elseif ry < -cy then -(k*(ry + cy) + c*der(ry)) else 0);
+        Fx = if rx > clr then -(k*(rx - clr) + c*drx) elseif rx < -clr then -(k*(rx + clr) + c*drx) else 0;
+        Fy = if mode == 2 then -(k*ry + c*dry) else
+             (if ry > clr then -(k*(ry - clr) + c*dry) elseif ry < -clr then -(k*(ry + clr) + c*dry) else 0);
       end if;
       Fn = sqrt(Fx^2 + Fy^2);
       Tf = -mu*Fn*dFric/2*tanh(der(frame_b.phi)/wReg);
@@ -535,5 +540,59 @@ see the <code>experiment</code> annotations.</p>
       extends Stage2(jn=0.012e-3, k_mesh=2.5e7);
       annotation (experiment(StartTime=0, StopTime=0.08, Interval=2e-6, Tolerance=1e-8, __OpenModelica_Algorithm="dassl"));
     end Stage2Calibrated;
+    model GearTrain3 "Camtrain-like demo: crank gear -> idler (bearing with clearance) -> cam gear -> elastic camshaft with cam torque"
+      import GearMeshBenchmark.Components.*;
+      parameter Real speed_rpm = 6000 "crank speed";
+      final parameter Real Omega = speed_rpm*GearMeshBenchmark.pi/30;
+      parameter Real jn(unit="m") = 0.05e-3 "normal backlash, both meshes";
+      parameter Real k_mesh(unit="N/m") = 3e8;
+      parameter Real c_mesh(unit="N.s/m") = 1500;
+      parameter Real k_cam(unit="N.m/rad") = 2e4 "camshaft torsional stiffness";
+      parameter Real T_mean(unit="N.m") = 3 "mean cam drag torque";
+      parameter Real T_amp(unit="N.m") = 15 "cam torque amplitude (2nd crank order)";
+      parameter Real clr_idler(unit="m") = 10e-6 "idler bearing radial clearance";
+      ConstantSpeed driver(Omega=Omega) annotation (Placement(transformation(extent={{-110,30},{-90,50}})));
+      TorsionSpringDamper crankSpring(k=5e4, d=5) "crank nose" annotation (Placement(transformation(extent={{-85,30},{-65,50}})));
+      Body crankGear(m=0.3, J=1e-4, w0=Omega) "z = 20" annotation (Placement(transformation(extent={{-60,30},{-40,50}})));
+      Body idler(m=0.8, J=6e-4, w0=-Omega/2) "z = 40" annotation (Placement(transformation(extent={{-10,30},{10,50}})));
+      Body camGear(m=0.8, J=6e-4, w0=Omega/2) "z = 40" annotation (Placement(transformation(extent={{40,30},{60,50}})));
+      Body camshaft(m=1.2, J=2e-3, w0=Omega/2) "cam lobes" annotation (Placement(transformation(extent={{90,30},{110,50}})));
+      GearMesh2D mesh1(k=k_mesh, c=c_mesh, z1=20, z2=40, a=0.060, xb=0.060, yb=0, jn=jn) annotation (Placement(transformation(extent={{-35,30},{-15,50}})));
+      GearMesh2D mesh2(k=k_mesh, c=c_mesh, z1=40, z2=40, a=0.080, xb=0, yb=0.080, jn=jn) annotation (Placement(transformation(extent={{15,30},{35,50}})));
+      TorsionSpringDamper camshaftTorsion(k=k_cam, d=2) annotation (Placement(transformation(extent={{65,30},{85,50}})));
+      RadialBearingClearance idlerBearing(clr=clr_idler, k=2e8, c=200) annotation (Placement(transformation(extent={{-25,60},{-5,80}})));
+      Fixed idlerPin annotation (Placement(transformation(extent={{-50,60},{-30,80}})));
+      Fixed ground1 annotation (Placement(transformation(extent={{-100,0},{-80,20}})));
+      Fixed ground2 annotation (Placement(transformation(extent={{0,0},{20,20}})));
+      Fixed ground3 annotation (Placement(transformation(extent={{50,0},{70,20}})));
+      SpringDamper2D crankSupport(kx=1e9, dx=2000) annotation (Placement(transformation(extent={{-75,0},{-55,20}})));
+      SpringDamper2D camSupport(kx=5e8, dx=1500) annotation (Placement(transformation(extent={{25,0},{45,20}})));
+      SpringDamper2D camshaftSupport(kx=5e8, dx=1500) annotation (Placement(transformation(extent={{75,0},{95,20}})));
+      ConstantTorque camDrag(T=-T_mean) annotation (Placement(transformation(extent={{115,30},{135,50}})));
+      SineAngleTorque camTorque(A=T_amp, Omega=2*Omega) annotation (Placement(transformation(extent={{115,60},{135,80}})));
+      Real angle_deg = Omega*time*180/GearMeshBenchmark.pi "crank angle";
+    equation
+      connect(driver.frame, crankSpring.frame_a) annotation (Line(points={{-90,40},{-85,40}}));
+      connect(crankSpring.frame_b, crankGear.frame) annotation (Line(points={{-65,40},{-50,40}}));
+      connect(ground1.frame, crankSupport.frame_a) annotation (Line(points={{-90,10},{-75,10}}));
+      connect(crankSupport.frame_b, crankGear.frame) annotation (Line(points={{-55,10},{-50,40}}));
+      connect(mesh1.frame_a, crankGear.frame) annotation (Line(points={{-35,40},{-50,40}}));
+      connect(mesh1.frame_b, idler.frame) annotation (Line(points={{-15,40},{0,40}}));
+      connect(idlerPin.frame, idlerBearing.frame_a) annotation (Line(points={{-40,70},{-25,70}}));
+      connect(idlerBearing.frame_b, idler.frame) annotation (Line(points={{-5,70},{0,40}}));
+      connect(mesh2.frame_a, idler.frame) annotation (Line(points={{15,40},{0,40}}));
+      connect(mesh2.frame_b, camGear.frame) annotation (Line(points={{35,40},{50,40}}));
+      connect(ground2.frame, camSupport.frame_a) annotation (Line(points={{10,10},{25,10}}));
+      connect(camSupport.frame_b, camGear.frame) annotation (Line(points={{45,10},{50,40}}));
+      connect(camGear.frame, camshaftTorsion.frame_a) annotation (Line(points={{50,40},{65,40}}));
+      connect(camshaftTorsion.frame_b, camshaft.frame) annotation (Line(points={{85,40},{100,40}}));
+      connect(ground3.frame, camshaftSupport.frame_a) annotation (Line(points={{60,10},{75,10}}));
+      connect(camshaftSupport.frame_b, camshaft.frame) annotation (Line(points={{95,10},{100,40}}));
+      connect(camDrag.frame, camshaft.frame) annotation (Line(points={{115,40},{100,40}}));
+      connect(camTorque.frame, camshaft.frame) annotation (Line(points={{115,70},{100,40}}));
+      annotation (experiment(StartTime=0, StopTime=0.1, Interval=2e-6, Tolerance=1e-8, __OpenModelica_Algorithm="dassl"),
+        Documentation(info="<html><p>Generic demo of the component library for camtrain-like systems: 10 crank revolutions at 6000 rpm.
+Cam gear runs at half crank speed (20:40:40). Cam torque = mean drag + 2nd crank order.</p></html>"));
+    end GearTrain3;
   end Examples;
 end GearMeshBenchmark;

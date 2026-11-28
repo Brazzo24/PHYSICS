@@ -2,6 +2,12 @@
 
 `GearMeshBenchmark.mo` is a self-contained Modelica package. It does not need the Modelica Standard Library. It reproduces `../python_calibration/gearmesh_model.py` component by component.
 
+## Examples
+* `Stage1`, `Stage2` and `Stage2Calibrated` are the ValDyn benchmark models.
+* `GearTrain3` is a camtrain-like demo built from the same components: a crank gear (z = 20) at 6000 rpm drives an idler (z = 40) that sits on a bearing with 10 µm clearance. The idler drives a cam gear (z = 40) on an elastic camshaft loaded with a cam torque (3 N·m mean + 15 N·m at the 2nd crank order).
+
+For forces, torsional dynamics, modes and reports, see `../postprocessing/` (`mbspost.py`).
+
 ## Run it
 * **OMEdit:** File → Open → `GearMeshBenchmark.mo`, then simulate `Examples.Stage1`, `Examples.Stage2` or `Examples.Stage2Calibrated`. The experiment settings are stored in the models (DASSL, tolerance 1e-8, output interval 1 µs / 2 µs).
 * **Command line:** run `omc run_all.mos`. It writes the three `*_res.csv` files, which takes about 10 s in total.
@@ -36,4 +42,6 @@ The output variables have the same names and units as the ValDyn plots: `angle_d
 * Use displacement potentials, not absolute positions: deflections are µm against positions of about 0.13 m, and with tolerance 1e-8 the solver would otherwise lose them.
 * Contact, clearance and table kinks generate state events. DASSL locates the contact onsets exactly, so no RK4 step-size question arises.
 * The components have no Placement in the component models themselves. The two example diagrams are laid out, but the lines are straight; tidy them in OMEdit if you like.
+* Keep `der()` out of `if`-expressions whose condition contains a parameter (the bearing uses helper variables `drx`, `dry` for this). Otherwise OpenModelica freezes that parameter at compile time and it can no longer be overridden.
+* Body coordinates use `stateSelect=StateSelect.prefer`, so the states of a linearised model are the physical degrees of freedom.
 * To calibrate in OpenModelica, change the top-level parameters of `Examples.Stage2` (`jn`, `k_mesh`, `clr`, `clrMode`, `speed_rpm`, `dampScale`). Alternatively, drive the simulation from Python via OMPython or FMU export and reuse `calib_tools.py`.
