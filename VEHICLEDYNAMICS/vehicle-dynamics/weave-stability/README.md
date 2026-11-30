@@ -96,3 +96,40 @@ with the total COM held fixed.
 * I could not access the earlier chat "Powertrain inertia and gyroscopic effects on
   motorcycle weave stability"; scope follows its title. Anything specific from that
   chat (parameters, equations, plots) can be dropped into `from_legacy()` / new rotors.
+
+## Aerodynamics (`weave/aero.py`, added 2026-11-29)
+
+```python
+from weave.aero import AeroModel, linearize_aero
+aero = AeroModel.motogp_like(bike, winglet_ClA=0.07, body_CyA=0.0)
+lb   = linearize_aero(bike, aero)          # drop-in for linearize(); modes_at / speed_sweep unchanged
+```
+
+* `AeroElement`: drag area, body-fixed down-force area (rotates with the parent = follower
+  force), side-force derivative, CoP on the rear frame or the fork. Generalised forces
+  Q = F·dP/dq are linearised with the jets (incl. the F·d²P/dq² terms), giving aero
+  stiffness ∝ u² and damping ∝ u.
+* Options: `drive_balance` (rear-tyre drive force = total drag, at the rear contact along
+  the wheel heading) and `load_transfer` (steady wheel loads with down-force and drag
+  pitch moment; tyres re-linearised with the legacy Magic-Formula functions).
+* `AeroModel.winglets_from_map("data/winglet_aero_map_box.csv", bike)` uses the VLM map
+  from notebook 02 (upright row; the lean-dependent part is ~phi^3 and drops out of a
+  straight-running linearisation).
+* Tests: `python tests/test_aero.py` (7). Key check: a world-fixed down-force reproduces
+  exactly the gravity stiffness of a point mass L/g at the CoP.
+* Study: `examples/06_aero_study.py` -> `figures/06_aero_modes_vs_speed.png`,
+  `figures/06_aero_sensitivity.png`.
+
+Findings (legacy 275 kg sportbike + MotoGP-like aero estimates, NOT measured data):
+* Load transfer is the dominant mechanism. Drag at a 0.70 m CoP unloads the front
+  (1360 N static -> ~850 N at 330 km/h without winglets), front cornering stiffness drops,
+  and wobble damping at 330 km/h rises from 0.014 to 0.039. Wobble frequency falls (12.9 -> 9.9 Hz).
+* Front winglets (ClA 0.07) put load back on the front and give part of that back:
+  wobble ζ 0.039 -> 0.023 at 330 km/h. Anti-wheelie down-force costs wobble margin.
+* The virtual-work ("follower") terms of drag + drive barely touch weave/wobble but cut the
+  capsize growth rate strongly (0.34 -> 0.05 1/s at 330 km/h).
+* Weave: +5 % damping from load transfer, +2-4 % from a body side force (CyA 0.6, unknown
+  parameter); weave frequency rises 4.3 -> 4.8 Hz.
+* Higher drag CoP helps wobble (more front unloading); more winglet ClA hurts it.
+* Limits: constant-coefficient aero, no aero moment coefficients beyond CoP placement,
+  no fork-mounted aero in the study, no rider aero/motion, straight running only.
