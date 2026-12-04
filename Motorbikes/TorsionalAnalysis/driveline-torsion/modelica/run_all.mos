@@ -1,0 +1,6 @@
+// Run with:  omc run_all.mos > omc_log.txt   (the log holds the timings; or open DrivelineTorsion.mo in OMEdit and simulate the Examples)
+loadFile("DrivelineTorsion.mo"); getErrorString();
+simulate(DrivelineTorsion.Examples.TipIn, outputFormat="csv", variableFilter="time|Teng|el\\[[0-9]+\\]\\.tau|el\\[[0-9]+\\]\\.delta|node\\[[0-9]+\\]\\.w"); getErrorString();
+simulate(DrivelineTorsion.Examples.TipOut, outputFormat="csv", variableFilter="time|Teng|el\\[[0-9]+\\]\\.tau|el\\[[0-9]+\\]\\.delta|node\\[[0-9]+\\]\\.w"); getErrorString();
+simulate(DrivelineTorsion.Examples.TipInLinear, outputFormat="csv", variableFilter="time|Teng|el\\[[0-9]+\\]\\.tau|el\\[[0-9]+\\]\\.delta|node\\[[0-9]+\\]\\.w"); getErrorString();
+simulate(DrivelineTorsion.Examples.TipInRipple, outputFormat="csv", variableFilter="time|Teng|el\\[[0-9]+\\]\\.tau|el\\[[0-9]+\\]\\.delta|node\\[[0-9]+\\]\\.w"); getErrorString();

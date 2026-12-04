@@ -1,0 +1,62 @@
+true
+""
+record SimulationResult
+    resultFile = "/home/claude/driveline-torsion/modelica/DrivelineTorsion.Examples.TipIn_res.csv",
+    simulationOptions = "startTime = 0.0, stopTime = 3.0, numberOfIntervals = 15000, tolerance = 1e-7, method = 'dassl', fileNamePrefix = 'DrivelineTorsion.Examples.TipIn', options = '', outputFormat = 'csv', variableFilter = 'time|Teng|el\\\\[[0-9]+\\\\]\\\\.tau|el\\\\[[0-9]+\\\\]\\\\.delta|node\\\\[[0-9]+\\\\]\\\\.w', cflags = '', simflags = ''",
+    messages = "LOG_SUCCESS       | info    | The initialization finished successfully without homotopy method.
+LOG_SUCCESS       | info    | The simulation finished successfully.
+",
+    timeFrontend = 0.014851050000000001,
+    timeBackend = 0.092047367,
+    timeSimCode = 0.021362081,
+    timeTemplates = 0.029112811000000002,
+    timeCompile = 1.391964907,
+    timeSimulation = 0.930722929,
+    timeTotal = 2.480138626
+end SimulationResult;
+""
+record SimulationResult
+    resultFile = "/home/claude/driveline-torsion/modelica/DrivelineTorsion.Examples.TipOut_res.csv",
+    simulationOptions = "startTime = 0.0, stopTime = 3.0, numberOfIntervals = 15000, tolerance = 1e-7, method = 'dassl', fileNamePrefix = 'DrivelineTorsion.Examples.TipOut', options = '', outputFormat = 'csv', variableFilter = 'time|Teng|el\\\\[[0-9]+\\\\]\\\\.tau|el\\\\[[0-9]+\\\\]\\\\.delta|node\\\\[[0-9]+\\\\]\\\\.w', cflags = '', simflags = ''",
+    messages = "LOG_SUCCESS       | info    | The initialization finished successfully without homotopy method.
+LOG_SUCCESS       | info    | The simulation finished successfully.
+",
+    timeFrontend = 0.014179403,
+    timeBackend = 0.085919638,
+    timeSimCode = 0.027137821000000003,
+    timeTemplates = 0.039196035000000004,
+    timeCompile = 1.527197915,
+    timeSimulation = 0.726010399,
+    timeTotal = 2.419718279
+end SimulationResult;
+""
+record SimulationResult
+    resultFile = "/home/claude/driveline-torsion/modelica/DrivelineTorsion.Examples.TipInLinear_res.csv",
+    simulationOptions = "startTime = 0.0, stopTime = 3.0, numberOfIntervals = 15000, tolerance = 1e-7, method = 'dassl', fileNamePrefix = 'DrivelineTorsion.Examples.TipInLinear', options = '', outputFormat = 'csv', variableFilter = 'time|Teng|el\\\\[[0-9]+\\\\]\\\\.tau|el\\\\[[0-9]+\\\\]\\\\.delta|node\\\\[[0-9]+\\\\]\\\\.w', cflags = '', simflags = ''",
+    messages = "LOG_SUCCESS       | info    | The initialization finished successfully without homotopy method.
+LOG_SUCCESS       | info    | The simulation finished successfully.
+",
+    timeFrontend = 0.015256555000000002,
+    timeBackend = 0.07922184,
+    timeSimCode = 0.017788534,
+    timeTemplates = 0.019397908000000002,
+    timeCompile = 1.425708424,
+    timeSimulation = 0.690087171,
+    timeTotal = 2.247536368
+end SimulationResult;
+""
+record SimulationResult
+    resultFile = "/home/claude/driveline-torsion/modelica/DrivelineTorsion.Examples.TipInRipple_res.csv",
+    simulationOptions = "startTime = 0.0, stopTime = 2.0, numberOfIntervals = 10000, tolerance = 1e-7, method = 'dassl', fileNamePrefix = 'DrivelineTorsion.Examples.TipInRipple', options = '', outputFormat = 'csv', variableFilter = 'time|Teng|el\\\\[[0-9]+\\\\]\\\\.tau|el\\\\[[0-9]+\\\\]\\\\.delta|node\\\\[[0-9]+\\\\]\\\\.w', cflags = '', simflags = ''",
+    messages = "LOG_SUCCESS       | info    | The initialization finished successfully without homotopy method.
+LOG_SUCCESS       | info    | The simulation finished successfully.
+",
+    timeFrontend = 0.014429669000000001,
+    timeBackend = 0.088823921,
+    timeSimCode = 0.027375295,
+    timeTemplates = 0.032472626000000004,
+    timeCompile = 1.379093383,
+    timeSimulation = 2.949547332,
+    timeTotal = 4.491823136
+end SimulationResult;
+""
