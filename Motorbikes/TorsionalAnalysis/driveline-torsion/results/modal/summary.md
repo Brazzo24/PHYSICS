@@ -30,7 +30,7 @@ Total inertia 27.1915 kg m^2, crank pins 4.9000e-03 kg m^2.
 
 Sensitivity rule: d ln f_r / d ln k_e = SE_e,r / 2 and d ln f_r / d ln J_i = -KE_i,r / 2. A +10 % change of an element with 60 % strain energy shifts that mode by about +3 %.
 
-## Order crossings below 1600 Hz (rpm <= 14000)
+## Order crossings below 1600 Hz (rpm <= 21000)
 
 | mode | f [Hz] | order | rpm |
 |---:|---:|---:|---:|
@@ -50,6 +50,7 @@ Sensitivity rule: d ln f_r / d ln k_e = SE_e,r / 2 and d ln f_r / d ln J_i = -KE
 | 3 | 102 | 5 | 1228 |
 | 3 | 102 | 5.5 | 1116 |
 | 3 | 102 | 6 | 1023 |
+| 4 | 355 | 1.5 | 14181 |
 | 4 | 355 | 2 | 10636 |
 | 4 | 355 | 2.5 | 8509 |
 | 4 | 355 | 3 | 7091 |
@@ -59,17 +60,26 @@ Sensitivity rule: d ln f_r / d ln k_e = SE_e,r / 2 and d ln f_r / d ln J_i = -KE
 | 4 | 355 | 5 | 4254 |
 | 4 | 355 | 5.5 | 3868 |
 | 4 | 355 | 6 | 3545 |
+| 5 | 771 | 2.5 | 18495 |
+| 5 | 771 | 3 | 15413 |
 | 5 | 771 | 3.5 | 13211 |
 | 5 | 771 | 4 | 11560 |
 | 5 | 771 | 4.5 | 10275 |
 | 5 | 771 | 5 | 9248 |
 | 5 | 771 | 5.5 | 8407 |
 | 5 | 771 | 6 | 7706 |
+| 6 | 860 | 2.5 | 20640 |
+| 6 | 860 | 3 | 17200 |
+| 6 | 860 | 3.5 | 14743 |
 | 6 | 860 | 4 | 12900 |
 | 6 | 860 | 4.5 | 11466 |
 | 6 | 860 | 5 | 10320 |
 | 6 | 860 | 5.5 | 9382 |
 | 6 | 860 | 6 | 8600 |
+| 7 | 1301 | 4 | 19515 |
+| 7 | 1301 | 4.5 | 17347 |
+| 7 | 1301 | 5 | 15612 |
+| 7 | 1301 | 5.5 | 14193 |
 | 7 | 1301 | 6 | 13010 |
 
 ## Torque transmissibility peaks (1 Nm on the crank pins, damped)

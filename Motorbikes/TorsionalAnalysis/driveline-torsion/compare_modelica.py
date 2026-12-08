@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OMDIR = os.path.join(HERE, "modelica")
 PYDIR = os.path.join(HERE, "results", "transient")
 OUT = os.path.join(HERE, "results", "compare")
-SHOW = ["Segment5", "Primary_Damper", "Chain", "RWD1", "Tyre_to_Ground"]
+SHOW = ["RotSD2", "Primary_Damper", "Chain", "RWD1", "Tyre_to_Ground"]
 
 
 def read_csv(path):
@@ -60,9 +60,10 @@ def shuffle_frequency(t, x, t0, t1):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    dl = model.build(inputs)
-    f, _ = modal.normal_modes(dl)
-    _, _, z = modal.damped_modes(dl, modal.normal_modes(dl)[1])
+    dfull = model.build(inputs)
+    f, Phi = modal.normal_modes(dfull)
+    _, _, z = modal.damped_modes(dfull, Phi)
+    dl = model.build_transient(inputs)
     tim = om_timings()
     pyt = {}
     for line in open(os.path.join(PYDIR, "timing_python.md")).read().splitlines()[2:]:
@@ -70,7 +71,7 @@ def main():
         pyt[c[0]] = float(c[2])
 
     L = ["# Python (scipy Radau) vs OpenModelica 1.27 (DASSL)", "",
-         "Both runs use rtol = 1e-7 and output every 0.2 ms. Differences are evaluated on the Python time grid.", "",
+         "Both runs use rtol = 1e-7 and output every 0.2 ms, on the reduced transient chain (inputs.TRANSIENT_J_MIN). Differences are evaluated on the Python time grid.", "",
          "| manoeuvre | element | peak Python [Nm] | peak OM [Nm] | max abs diff [Nm] | RMS diff / RMS signal |",
          "|---|---|---:|---:|---:|---:|"]
     for man in inputs.manoeuvres():
@@ -87,7 +88,8 @@ def main():
                      f"{np.abs(dif).max():.2f} | {np.sqrt(np.mean(dif**2))/np.sqrt(np.mean(yp[win]**2)):.1e} |")
         p["label"], o["label"] = "Python (Radau)", "OpenModelica (DASSL)"
         plots.transient([p, o], dl, SHOW, os.path.join(OUT, f"py_vs_om_{nm}.png"),
-                        f"{nm}: Python vs OpenModelica", t_window=(man["t_step"] - 0.05, man["t_step"] + 0.6))
+                        f"{nm}: Python vs OpenModelica",
+                        t_window=(0.95, 1.6) if nm != "RunUp" else (0.0, man["t_end"]))
 
     L += ["", "## Run time", "",
           "| manoeuvre | Python Radau CPU [s] | OM simulation [s] | OM total incl. translate + compile [s] |",

@@ -151,19 +151,32 @@ def transient(res_list, dl, names, path, title, labels=None, t_window=None):
     plt.close(fig)
 
 
-def characteristic(dl, el_torque_fn, names, path):
+def characteristic(dl, sim, path):
+    """Quasi-static characteristics: primary damper (spring + stop, friction band) and lash elements."""
+    names = [sim.pd["element"]] + [dl.el_names[e] for e in sorted(dl.nl)]
     fig, axs = plt.subplots(1, len(names), figsize=(5.5 * len(names), 4))
     for ax, nm in zip(np.atleast_1d(axs), names):
         e = dl.el_index(nm)
-        p = dl.nl[e]
-        d = np.linspace(-1.3 * p["phi_stop"], 1.3 * p["phi_stop"], 800)
-        T = [el_torque_fn(e, x, 0.0) for x in d]
-        ax.plot(np.rad2deg(d), T, color=SERIES[0], label="nonlinear (transient)")
+        if nm == sim.pd["element"]:
+            p = sim.pd
+            S = p["phi_stop"]
+            d = np.linspace(-1.15 * S, 1.15 * S, 801)
+            T = np.array([sim.damper_torque(x, 0.0, 0.0) for x in d])
+            ax.fill_between(np.rad2deg(d), T - p["T_fric"], T + p["T_fric"], color=SERIES[0], alpha=0.15, lw=0,
+                            label=f"+- friction disc {p['T_fric']:.0f} Nm")
+            ax.plot(np.rad2deg(d), T, color=SERIES[0], label=f"spring + bump stop (sK = {p['sK']:g})")
+            ax.set_title(f"{nm}: bump stop at +-{np.rad2deg(S):.0f} deg", loc="left")
+            ax.set_ylim(-1.6 * np.max(np.abs(p["T_pts"])) * p["sK"], 1.6 * np.max(np.abs(p["T_pts"])) * p["sK"])
+        else:
+            p = dl.nl[e]
+            d = np.linspace(-1.3 * p["phi_stop"], 1.3 * p["phi_stop"], 800)
+            T = [sim.lash_torque(e, x, 0.0) for x in d]
+            ax.plot(np.rad2deg(d), T, color=SERIES[0], label="nonlinear (transient)")
+            ax.set_title(f"{nm}: lash +-{np.rad2deg(p['lash']):.1f} deg, stop at +-{np.rad2deg(p['phi_stop']):.0f} deg",
+                         loc="left")
         ax.plot(np.rad2deg(d), dl.k[e] * d, color=INK2, lw=1.0, ls="--", label="linear k (modal)")
         ax.set_xlabel("twist [deg]")
         ax.set_ylabel("torque [Nm]")
-        ax.set_title(f"{nm}: lash +-{np.rad2deg(p['lash']):.1f} deg, stop at +-{np.rad2deg(p['phi_stop']):.0f} deg",
-                     loc="left")
         ax.legend(loc="upper left")
     fig.tight_layout()
     fig.savefig(path, dpi=110)

@@ -1,6 +1,7 @@
-| manoeuvre | solver | CPU [s] | RHS evals | max Segment5 [Nm] | max Primary_Damper [Nm] | max Chain [Nm] | max RWD1 [Nm] | max Tyre_to_Ground [Nm] |
+| manoeuvre | solver | CPU [s] | RHS evals | max RotSD2 [Nm] | max Primary_Damper [Nm] | max Chain [Nm] | max RWD1 [Nm] | max Tyre_to_Ground [Nm] |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| TipIn | Radau | 3.16 | 26379 | 295.1 | 287.2 | 303.4 | 316.3 | 181.6 |
-| TipOut | Radau | 2.49 | 21024 | 101.1 | 101.2 | 101.6 | 103.2 | 105.1 |
-| TipInLinear | Radau | 0.59 | 4813 | 155.9 | 161.4 | 172.2 | 175.4 | 168.8 |
-| TipInRipple | Radau | 13.62 | 110588 | 357.1 | 350.7 | 313.5 | 341.6 | 183.0 |
+| TipIn | Radau | 28.01 | 254263 | 367.9 | 357.8 | 276.7 | 310.9 | 211.4 |
+| TipOut | Radau | 27.86 | 263566 | 148.3 | 151.1 | 135.0 | 135.7 | 130.7 |
+| Quickshift | Radau | 58.78 | 582837 | 467.1 | 481.2 | 377.2 | 455.5 | 265.2 |
+| RunUp | Radau | 140.54 | 1361916 | 186.1 | 191.6 | 210.6 | 228.4 | 136.8 |
+| TipInLinear | Radau | 0.78 | 7329 | 171.5 | 174.6 | 184.9 | 188.0 | 200.7 |
