@@ -11,6 +11,8 @@ The project has these parts:
 5. **Reduced models (design helper)**: concentrated-inertia models obtained by cutting at chosen elements. There are four lumping methods (rigid, centroid, modal-energy, fitted) and a cut suggestion, and every model is verified against the full chain: modes, torque transfer and nonlinear transients. **See `REDUCTION.md`** for the options, explanations, limitations and results.
 6. **Phasor / order-domain analysis**: steady-state response per engine order with the real per-cylinder excitation of crank-torsion-rootcause (same engine). Gives phase stars, order tracking, power flow and a modal split, in about 1 s, verified against the time domain. **See `PHASOR.md`.**
 
+**Explanation notebooks (2026-12-15):** `notebooks/` builds a feel for clutch slip, primary damper (spring + friction disc) and dog engagement with 2–4-inertia partial models and hand calculations checked against simulation, ending in a hand-calculation recipe for the upshift. **See `notebooks/README.md`.**
+
 **Upshift model (2026-12-14):** `Upshift45` adds the real 4th -> 5th ratio change (dog out, free flight, dog in with free play) and clutch slip (`CLUTCH`, `GEARBOX`, `SHIFT` in `inputs.py`, primary ratio 0.48, gears 0.80 / 0.87). In an upshift the slipping clutch limits the primary damper torque to about TCap + 60…110 Nm; the clutch slip torque, not the cut duration, is the main parameter. **See `UPSHIFT.md`.**
 
 **Baseline as of 2026-12-09:**
