@@ -150,7 +150,7 @@ With friction, the mean twist can sit anywhere within ±T_fric of the spring cur
 ```bash
 python run_modal.py                      # L4: modes, SE/KE shares (energy rule inputs), FRF, Campbell
 python run_reduction.py                  # verify reduced models (cut quality, errors)
-python export_modelica.py 5-mass centroid   # L3 as Modelica package
+python export_modelica.py 5-mass centroid   # L3 as a Modelica diagram model (MODELICA.md)
 python run_transient.py                  # L5 Python reference
 cd modelica && omc run_all.mos           # L5 OpenModelica
 python run_damper_study.py [--plot-only] # L5s design sweep

@@ -37,9 +37,10 @@ def om_timings():
 
 def to_result(dl, D, om):
     if om:
-        tq = np.column_stack([D[f"el[{i + 1}].tau"] for i in range(dl.m)])
-        de = np.column_stack([D[f"el[{i + 1}].delta"] for i in range(dl.m)])
-        w = np.column_stack([D[f"node[{i + 1}].w"] for i in range(dl.n)])
+        from export_modelica import ident                     # Modelica block names of the diagram
+        tq = np.column_stack([D[f"{ident(n)}.tau"] for n in dl.el_names])
+        de = np.column_stack([D[f"{ident(n)}.delta"] for n in dl.el_names])
+        w = np.column_stack([D[f"{ident(n)}.w"] for n in dl.node_names])
     else:
         tq = np.column_stack([D[f"tau_{n}"] for n in dl.el_names])
         de = np.column_stack([D[f"delta_{n}"] for n in dl.el_names])
@@ -76,6 +77,8 @@ def main():
          "|---|---|---:|---:|---:|---:|"]
     for man in inputs.manoeuvres():
         nm = man["name"]
+        if not os.path.exists(os.path.join(PYDIR, f"{nm}_python.csv")):
+            continue
         p = to_result(dl, read_csv(os.path.join(PYDIR, f"{nm}_python.csv")), False)
         o = to_result(dl, read_csv(os.path.join(OMDIR, f"DrivelineTorsion.Examples.{nm}_res.csv")), True)
         for el in SHOW:
@@ -97,7 +100,7 @@ def main():
     for man in inputs.manoeuvres():
         nm = man["name"]
         s, t = tim.get(nm, (np.nan, np.nan))
-        L.append(f"| {nm} | {pyt.get(nm, np.nan):.2f} | {s:.2f} | {t:.2f} |")
+        L.append(f"| {nm} | {pyt.get(nm, np.nan):.2f} | {s:.2f} | {t:.2f} |".replace("| nan |", "| (not run) |"))
 
     # linear transient vs modal: shuffle frequency after the tip-in
     p = to_result(dl, read_csv(os.path.join(PYDIR, "TipInLinear_python.csv")), False)

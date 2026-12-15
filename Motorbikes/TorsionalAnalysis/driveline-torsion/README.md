@@ -6,25 +6,38 @@ The project has these parts:
 
 1. **Python, frequency domain**: natural frequencies, mode shapes, energy distribution (kinetic, strain and dissipated), damped modes, torque transmissibility (FRF) and a Campbell diagram.
 2. **Python, transient**: manoeuvres with nonlinear elements, solved with scipy Radau and an analytic Jacobian. The Primary Damper is modelled with a progressive spring, a bump stop, viscous damping and a preloaded friction disc (Dahl model). RWD1 has lash and an end stop.
-3. **Modelica, transient**: a self-contained package that does not need the MSL. It has the same element laws and the same manoeuvres. It agrees with Python to within 0.11 Nm.
+3. **Modelica, transient**: the library `modelica/DrivelineTorsion/` (MSL 4.0.0). It has the same element laws and the same manoeuvres. It agrees with Python to within 0.06 Nm. The driveline is a diagram (one block per inertia and element, values on the icons, click to edit); damper law, engine excitation and manoeuvres are records, the excitation is a text table. **See `MODELICA.md`.**
 4. **Primary damper design study**: the spring scale and the friction torque are swept for the 100 % and 90 % engine. The study finds the lowest stiffness without bump-stop contact and shows the isolation trade-off.
 5. **Reduced models (design helper)**: concentrated-inertia models obtained by cutting at chosen elements. There are four lumping methods (rigid, centroid, modal-energy, fitted) and a cut suggestion, and every model is verified against the full chain: modes, torque transfer and nonlinear transients. **See `REDUCTION.md`** for the options, explanations, limitations and results.
 6. **Phasor / order-domain analysis**: steady-state response per engine order with the real per-cylinder excitation of crank-torsion-rootcause (same engine). Gives phase stars, order tracking, power flow and a modal split, in about 1 s, verified against the time domain. **See `PHASOR.md`.**
 
+**Upshift model (2026-12-14):** `Upshift45` adds the real 4th -> 5th ratio change (dog out, free flight, dog in with free play) and clutch slip (`CLUTCH`, `GEARBOX`, `SHIFT` in `inputs.py`, primary ratio 0.48, gears 0.80 / 0.87). In an upshift the slipping clutch limits the primary damper torque to about TCap + 60…110 Nm; the clutch slip torque, not the cut duration, is the main parameter. **See `UPSHIFT.md`.**
+
+**Baseline as of 2026-12-09:**
+* Primary damper: 77 Nm/deg (4412 Nm/rad, linear), 30 Nm friction disc, bump stop ±5°.
+* Analysis range: 4000–20000 rpm.
+* The transient models (Python and Modelica) now use the **real per-cylinder excitation** of crank-torsion-rootcause, the same as the phasor analysis: gas plus oscillating-mass order phasors up to order 6, interpolated at the actual crank speed, gas part scaled with load.
+* Manoeuvres: tip-in and tip-out at 8000 rpm, quickshift at 16000 rpm, run-up 4000→20000 rpm.
+* Results from before this change are in `results/_superseded_2026-12-08/`.
+* The full analysis report (system, ranked problems, solution options) is the Claude Doc "Driveline Torsional Analysis – V4 Racing Engine"; `run_solutions.py` holds the crank-nose and damper-rate option studies behind it.
+
 **Start here:** `WORKFLOW.md` is the standard checklist for variant studies (flywheel, gear ratio, damper, extra elements), and `GUIDE.md` tells you which approach (hand formula, reduced model, full linear or full nonlinear model) to use for which type of question, with checked accuracy figures.
 
-`inputs.py` is the **only** data source. `export_modelica.py` writes the `.mo` file from it.
+`inputs.py` is the **only** data source. `export_modelica.py` writes the Modelica diagram models, data records and the excitation table from it.
 
 ```bash
 python run_modal.py                 # ~3 s     -> results/modal/
-python run_transient.py             # ~4 min   -> results/transient/
-python export_modelica.py           #          -> modelica/DrivelineTorsion.mo, run_all.mos
-cd modelica && omc run_all.mos > omc_log.txt && cd ..   # ~35 s (OpenModelica 1.27.2)
+python run_transient.py [names]     # Python, slow with the full excitation (TipIn ~3 min, RunUp much longer) -> results/transient/
+python export_modelica.py           #          -> modelica/DrivelineTorsion/{Models,Data,Examples,Resources}, run_all.mos
+cd modelica && omc run_all.mos > omc_log.txt && cd ..   # ~4 min (OpenModelica 1.27.2; RunUp 1.6 min)
 python compare_modelica.py          #          -> results/compare/
-python run_damper_study.py          # ~40 min on 2 cores (OpenModelica) -> results/damper_study/
+python run_damper_study.py          # ~1.5 h on 2 cores (OpenModelica, full chain, 100 runs + extras) -> results/damper_study/
 python run_damper_study.py --plot-only   # re-evaluate, e.g. after changing PRIMARY_DAMPER["phi_stop"]
 python run_reduction.py             # ~35 min (cached) -> results/reduction/  (reduced models vs. full chain)
-python export_modelica.py 5-mass centroid   # a reduced model as Modelica package
+python export_modelica.py 5-mass centroid   # a reduced chain as a second diagram model + its damper record
+python run_transient.py Upshift45   # ~4 min  upshift 4th->5th with clutch slip and dog engagement
+python run_upshift_study.py         # ~15 min (OpenModelica, 49 runs) -> results/upshift/  (see UPSHIFT.md)
+python run_solutions.py             # ~30 s  -> results/solutions/ (crank-nose countermeasures, damper rate vs ripple)
 python run_phasor.py                # ~1 s (+ ~20 s time-domain check, cached) -> results/phasor/  (needs ../crank-torsion-rootcause)
 ```
 The scripts need numpy, scipy and matplotlib, and the study also needs `omc` on the PATH. The large time-series CSVs and the OpenModelica build folder are not included in the delivered folder. The commands above regenerate them. The study caches its results in `results/damper_study/study.csv` and only runs missing cases.
@@ -36,11 +49,12 @@ The scripts need numpy, scipy and matplotlib, and the study also needs `omc` on 
 | `drivetorsion/model.py` | builds the chain, the matrices M, K, C and `reduce_small_inertias` (the reduced chain used for transient runs) |
 | `drivetorsion/modal.py` | undamped and damped modes, energy shares, FRF, order crossings |
 | `drivetorsion/transient.py` | element laws, torque and speed programme, ODE with Jacobian |
-| `modelica/DrivelineTorsion.mo` | `Flange`, `Inertia`, `TorsionElement` (linear / lash / primary damper), `TorqueSource`, `interp`, `Driveline`, and the examples `TipIn / TipOut / Quickshift / RunUp / TipInLinear` (generated, do not edit) |
+| `modelica/DrivelineTorsion/` | Modelica library: diagram models in `Models` (generated), fixed `Components` with icons and `Functions`, records in `Data/{Dampers,Engines,Manoeuvres}`, excitation table in `Resources/Data`, `Examples` per manoeuvre plus `Examples.Variants`. See `MODELICA.md` |
 | `drivetorsion/reduce.py` | reduced models: groups from cuts, methods `rigid / centroid / modal / fitted`, transfer of the nonlinear laws, `suggest_cuts`, verification (`verify_modal`) |
 | `drivetorsion/phasor.py`, `run_phasor.py`, `PHASOR.md` | phasor solver, per-cylinder excitation (from crank-torsion-rootcause), power, phase star, modal split; study and documentation |
 | `run_reduction.py`, `REDUCTION.md` | verification of all cut configurations and methods against the full chain, and the methodology document |
-| `modelica/DrivelineTorsion_5mass_centroid.mo` | the recommended reduced model as a Modelica package (generated) |
+| `modelica/DrivelineTorsion/Models/V4_5mass_centroid.mo` | the recommended reduced model as a diagram (+ `Data/Dampers/Baseline_5mass_centroid.mo`) |
+| `run_upshift_study.py`, `UPSHIFT.md` | upshift with real gear change and clutch slip: model, sensitivity (clutch slip torque, dog play, cut duration, rpm), comparison with the measured 700 Nm / slip |
 | `run_damper_study.py` | the sweep (OpenModelica executables with `-override`, or `--backend python`), evaluation and figures |
 
 ## Transient model
@@ -73,7 +87,7 @@ The baseline T_max = 120 Nm is an EST value; the 90 % engine has 108 Nm.
 
 **Reduced chain for transient runs.** The friction disc and the ripple excite the 17 to 108 kHz local modes of End_Segment1, Segment3-MainJournal1, MainJournal3-Segment4 and Segment5_End. Those modes forced step sizes of about 3 µs. Transient runs therefore merge these four inertias into their neighbours (`TRANSIENT_J_MIN = 6e-5`, springs in series), which leaves 19 nodes and 18 elements. All modes up to 5.7 kHz stay within 0.1 %. The modal analysis keeps the full chain.
 
-**Python vs. OpenModelica** (`results/compare/comparison.md`): the largest torque difference over all manoeuvres is 0.11 Nm. OpenModelica (DASSL) runs 10 to 15 times faster: 2 to 9 s per manoeuvre against 28 to 140 s in Python. That speed is why the sweep uses the compiled OpenModelica executables.
+**Python vs. OpenModelica** (`results/compare/comparison.md`): the largest torque difference over all manoeuvres is 0.06 Nm. OpenModelica (DASSL) runs 10 to 15 times faster: 2 to 9 s per manoeuvre against 28 to 140 s in Python. That speed is why the sweep uses the compiled OpenModelica executables.
 
 ## Primary damper study (`results/damper_study/`)
 The sweep covers 13 spring scales (stage-1 rate 555 to 2500 Nm/rad) × 6 friction torques (0 to 40 Nm) × 2 engines × 4 manoeuvres, which is 624 runs. It runs **without the bump stop**, so the peak twist equals the travel the damper would need. The results therefore apply to any stop angle: change `phi_stop` and re-plot.

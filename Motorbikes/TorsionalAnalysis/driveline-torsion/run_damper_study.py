@@ -27,13 +27,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "results", "damper_study")
 BUILD = os.path.join(OUT, "build")
 
-SK = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.25, 1.4, 1.6, 1.8, 2.0, 2.25]
-TFRIC = [0.0, 5.0, 10.0, 20.0, 30.0, 40.0]
-EF = [1.0, 0.9]
+SK = [0.4, 0.5, 0.6, 0.75, 1.0, 1.25]        # x PRIMARY_DAMPER table (77 Nm/deg = 4412 Nm/rad at 1.0)
+TFRIC = [0.0, 15.0, 30.0, 45.0, 60.0]
+EF = [1.0]
+RUNUP_SK = [0.5, 1.0]   # run-up (long) only at these spring scales
 MARGIN = 0.9            # design margin on the stop angle (shown as a second limit line)
 T_EVAL = 0.25           # s, evaluate after the ramp-in
 RUNUP_WIN = (0.6, 4.4)  # s, run-up window for the isolation metric
-DESIGN = dict(sK=1.25, T_fric=20.0, ef=0.9)     # design point for the time-series figures
+DESIGN = dict(sK=1.0, T_fric=30.0, ef=1.0)      # design point = current baseline (77 Nm/deg, 30 Nm)
 
 
 def nonlinear_manoeuvres(ef):
@@ -46,7 +47,7 @@ def moving_average(x, n):
     return np.convolve(np.pad(x, (n // 2, n - 1 - n // 2), mode="edge"), k, mode="valid")
 
 
-RPM_SPLIT = (5000.0, 6000.0)   # run-up: resonance band below / isolation band above
+RPM_SPLIT = (7000.0, 8000.0)   # run-up: damper-mode crossings below / isolation band above
 
 
 def envelope(x, dt, t_hp=0.1, t_env=0.05):
@@ -78,16 +79,17 @@ def metrics(name, t, dlt, tq_pd, tq_chain, dt):
 def om_build(dl):
     """Compile one executable per manoeuvre (parameters are overridden at run time)."""
     os.makedirs(BUILD, exist_ok=True)
-    ipd, ich = dl.el_index(inputs.PRIMARY_DAMPER["element"]) + 1, dl.el_index("Chain") + 1
-    flt = (f"time|Teng|node\\\\[1\\\\]\\\\.w|el\\\\[{ipd}\\\\]\\\\.delta|el\\\\[{ipd}\\\\]\\\\.tau|"
-           f"el\\\\[{ipd}\\\\]\\\\.Tf|el\\\\[{ich}\\\\]\\\\.tau")
-    lines = ['loadFile("../../../modelica/DrivelineTorsion.mo"); getErrorString();']
+    from export_modelica import ident                          # Modelica block names of the diagram
+    ipd, ich, n1 = ident(inputs.PRIMARY_DAMPER["element"]), ident("Chain"), ident(dl.node_names[0])
+    flt = (f"time|engine\\\\.Teng|{n1}\\\\.w|{ipd}\\\\.delta|{ipd}\\\\.tau|{ipd}\\\\.Tf|{ich}\\\\.tau")
+    lines = ['loadModel(Modelica, {"4.0.0"}); getErrorString();',
+             'loadFile("../../../modelica/DrivelineTorsion/package.mo"); getErrorString();']
     for m in nonlinear_manoeuvres(1.0):
         lines.append(f'buildModel(DrivelineTorsion.Examples.{m["name"]}, outputFormat="csv", variableFilter="{flt}"); getErrorString();')
     with open(os.path.join(BUILD, "build.mos"), "w") as fh:
         fh.write("\n".join(lines) + "\n")
     r = subprocess.run(["omc", "build.mos"], cwd=BUILD, capture_output=True, text=True)
-    if "Error" in r.stdout:
+    if "Error:" in r.stdout.replace("Error: Curl", "").replace("Error: Failed to download", ""):
         print(r.stdout)
         raise RuntimeError("omc build failed")
     return ipd, ich
@@ -97,7 +99,7 @@ def om_case(args):
     name, sK, Tf, ef, ipd, ich, dt = args
     res = os.path.join(BUILD, f"res_{name}_{sK:g}_{Tf:g}_{ef:g}.csv")
     exe = os.path.join(BUILD, f"DrivelineTorsion.Examples.{name}")
-    subprocess.run([exe, f"-override=sK={sK},Tfric={Tf},ef={ef},pdKStop=0", f"-r={res}", "-lv=-LOG_SUCCESS,-LOG_STDOUT"],
+    subprocess.run([exe, f"-override=Primary_Damper.damper.sK={sK},Primary_Damper.damper.Tfric={Tf},engine.ef={ef},Primary_Damper.damper.kStop=0", f"-r={res}", "-lv=-LOG_SUCCESS,-LOG_STDOUT"],
                    cwd=BUILD, capture_output=True, text=True, check=True)
     with open(res) as fh:
         head = [h.strip('"') for h in fh.readline().strip().split(",")]
@@ -109,7 +111,7 @@ def om_case(args):
     t = col("time")
     tg = np.arange(t[0], t[-1], dt)                                            # equidistant for the filter
     g = lambda k: np.interp(tg, t, col(k))
-    return (name, sK, Tf, ef), metrics(name, tg, g(f"el[{ipd}].delta"), g(f"el[{ipd}].tau"), g(f"el[{ich}].tau"), dt)
+    return (name, sK, Tf, ef), metrics(name, tg, g(f"{ipd}.delta"), g(f"{ipd}.tau"), g(f"{ich}.tau"), dt)
 
 
 def om_series(name, override, keep=None):
@@ -147,7 +149,7 @@ def run_study(backend):
     rows = [r for r in rows if r["manoeuvre"] != "RunUp" or np.isfinite(r.get("chain_lo", np.nan))]
     done = {(r["manoeuvre"], r["sK"], r["T_fric"], r["ef"]) for r in rows}
     jobs = [(n, sK, Tf, ef, ipd, ich, dt) for ef, Tf, sK, n in itertools.product(EF, TFRIC, SK, names)
-            if (n, sK, Tf, ef) not in done]
+            if (n, sK, Tf, ef) not in done and (n != "RunUp" or sK in RUNUP_SK)]
     print(f"{len(done)} cases cached, {len(jobs)} to run")
     fn = om_case if backend == "om" else py_case
     with ProcessPoolExecutor(max_workers=os.cpu_count()) as ex:
@@ -214,7 +216,7 @@ def min_sk(util, limit):
 
 
 def damper_mode(sK, Tf):
-    """Linear frequency of the mode governed by the primary damper (stage-1 rate, friction sliding / locked)."""
+    """Linear frequency of the mode governed by the primary damper (damper rate, friction sliding / locked)."""
     dl = model.build(inputs)
     e = dl.el_index(inputs.PRIMARY_DAMPER["element"])
     res = []
@@ -235,12 +237,13 @@ def analyse():
     for r in rows:
         r["util"] = max(r["dmax"], -r["dmin"]) / S
     L = ["# Primary damper study", "",
-         f"Bump stop at +-{S:.1f} deg. Spring: stage 1 = sK x {k1:.0f} Nm/rad up to "
-         f"{np.rad2deg(inputs.PRIMARY_DAMPER['phi_pts'][3]):.0f} deg, stage 2 = 2 x stage 1. "
+         f"Bump stop at +-{S:.1f} deg. Spring: inputs.PRIMARY_DAMPER table x sK; rate at small twist "
+         f"{k1:.0f} Nm/rad at sK = 1 ({k1 * np.pi / 180:.0f} Nm/deg). "
          f"Friction disc T_fric (Dahl, pre-sliding {np.rad2deg(inputs.PRIMARY_DAMPER['phi_presl']):.2f} deg). "
          f"Engine T_max = {inputs.ENGINE['T_max']:.0f} Nm x ef, coast {inputs.ENGINE['T_coast']:.0f} Nm.", "",
          "Runs without bump stop. Utilisation u = required travel (max |twist| over TipIn, TipOut, Quickshift, RunUp) / phi_stop; u > 1 means bump-stop contact.", ""]
-    fig, axs = plt.subplots(1, 2, figsize=(15, 5.2), sharey=True)
+    fig, axs = plt.subplots(1, len(EF), figsize=(7.5 * len(EF) + 1, 5.2), sharey=True, squeeze=False)
+    axs = axs[0]
     msk = {}
     for ax, ef in zip(axs, EF):
         U, G = grid(rows, ef, "util")
@@ -255,7 +258,7 @@ def analyse():
         ax.set_xticklabels([f"{s:g}\n{s * k1:.0f}" for s in SK], fontsize=7.5)
         ax.set_yticks(range(len(TFRIC)))
         ax.set_yticklabels([f"{t:g}" for t in TFRIC])
-        ax.set_xlabel("sK  /  stage-1 rate [Nm/rad]")
+        ax.set_xlabel("sK  /  damper rate [Nm/rad]")
         ax.grid(False)
         ax.set_title(f"Engine {ef * 100:.0f} % ({inputs.ENGINE['T_max'] * ef:.0f} Nm): utilisation and governing manoeuvre",
                      loc="left")
@@ -274,7 +277,7 @@ def analyse():
     ax.axhline(k1, color=plots.INK2, lw=0.8, ls=":")
     ax.text(TFRIC[-1], k1, " sheet value", va="bottom", ha="right", fontsize=8, color=plots.INK2)
     ax.set_xlabel("friction disc torque T_fric [Nm]")
-    ax.set_ylabel("minimum stage-1 rate [Nm/rad]")
+    ax.set_ylabel("minimum damper rate [Nm/rad]")
     ax.set_title("Lowest primary-damper stiffness without bump-stop contact", loc="left")
     ax.legend()
     fig.tight_layout()
@@ -282,8 +285,9 @@ def analyse():
     plt.close(fig)
 
     # per manoeuvre, one friction level
-    Tsel = 10.0
-    fig, axs = plt.subplots(1, 2, figsize=(14, 4.8), sharey=True)
+    Tsel = DESIGN["T_fric"]
+    fig, axs = plt.subplots(1, len(EF), figsize=(7.5 * len(EF), 4.8), sharey=True, squeeze=False)
+    axs = axs[0]
     names = ["TipIn", "TipOut", "Quickshift", "RunUp"]
     for ax, ef in zip(axs, EF):
         for c, n in enumerate(names):
@@ -296,26 +300,27 @@ def analyse():
         for s in (S, -S):
             ax.axhline(s, color="#ec4647", lw=1.5)
         ax.text(SK[-1] * k1, S, "bump stop ", color="#ec4647", ha="right", va="bottom", fontsize=8)
-        ax.set_xlabel("stage-1 rate [Nm/rad]")
+        ax.set_xlabel("damper rate [Nm/rad]")
         ax.set_title(f"Engine {ef * 100:.0f} %, T_fric = {Tsel:g} Nm: peak twist per manoeuvre", loc="left")
     axs[0].set_ylabel("primary damper twist [deg]")
-    axs[1].legend(fontsize=7.5, ncol=2, loc="lower right")
+    axs[-1].legend(fontsize=7.5, ncol=2, loc="lower right")
     fig.tight_layout()
     fig.savefig(os.path.join(OUT, "03_twist_per_manoeuvre.png"), dpi=110)
     plt.close(fig)
 
     # isolation (run-up): resonance band and isolation band
-    fig, axs = plt.subplots(2, 2, figsize=(14, 8), sharex=True)
+    fig, axs = plt.subplots(2, len(EF), figsize=(7.5 * len(EF) + 1, 8), sharex=True, squeeze=False)
     for col, ef in enumerate(EF):
         for row, (key, lab) in enumerate([("chain_lo", f"max below {RPM_SPLIT[0]:.0f} rpm (damper resonance)"),
                                           ("chain_hi", f"mean above {RPM_SPLIT[1]:.0f} rpm (isolation)")]):
             D, _ = grid(rows, ef, key, man="RunUp")
             ax = axs[row, col]
             for c, Tf in enumerate(TFRIC):
-                ax.plot(np.array(SK) * k1, D[c], color=plots.SERIES[c], marker="o", ms=4, label=f"T_fric {Tf:g} Nm")
+                ok = np.isfinite(D[c])
+                ax.plot(np.array(SK)[ok] * k1, D[c][ok], color=plots.SERIES[c], marker="o", ms=4, label=f"T_fric {Tf:g} Nm")
             ax.set_title(f"Engine {ef * 100:.0f} %: Chain dynamic torque, {lab}", loc="left")
             ax.set_ylabel("amplitude [Nm]")
-        axs[1, col].set_xlabel("stage-1 rate [Nm/rad]")
+        axs[1, col].set_xlabel("damper rate [Nm/rad]")
     h, l = axs[0, 0].get_legend_handles_labels()
     fig.legend(h, l, loc="lower center", ncol=len(TFRIC), fontsize=8.5, frameon=False)
     fig.tight_layout(rect=(0, 0.04, 1, 1))
@@ -326,7 +331,7 @@ def analyse():
     for ef in EF:
         U, G = grid(rows, ef, "util")
         L += [f"## Engine {ef * 100:.0f} % ({inputs.ENGINE['T_max'] * ef:.0f} Nm)", "",
-              "| T_fric [Nm] | min stage-1 rate, u = 1 [Nm/rad] | min stage-1 rate, u = %.1f [Nm/rad] | "
+              "| T_fric [Nm] | min rate, u = 1 [Nm/rad] | min rate, u = %.1f [Nm/rad] | "
               "damper mode at that rate: sliding / friction locked [Hz] | governing manoeuvre |" % MARGIN,
               "|---:|---:|---:|---|---|"]
         for i, Tf in enumerate(TFRIC):
@@ -335,7 +340,7 @@ def analyse():
             j = int(np.nanargmin(np.abs(np.array(SK) - (s1 if np.isfinite(s1) else SK[-1]))))
             L.append(f"| {Tf:g} | {s1 * k1:.0f} | {s9 * k1:.0f} | {fm[0]:.0f} / {fm[1]:.0f} | {G[i, j]} |")
         L.append("")
-    L += ["## Minimum stage-1 rate per manoeuvre (u = 1) [Nm/rad]", "",
+    L += ["## Minimum damper rate per manoeuvre (u = 1) [Nm/rad]", "",
           "Shows how much the governing manoeuvre costs; nan = not reached within the swept range, <= = already fulfilled at the lowest swept rate.", "",
           "| engine | T_fric [Nm] | " + " | ".join(names) + " |", "|---|---:|" + "---:|" * len(names)]
     for ef in EF:
@@ -345,19 +350,20 @@ def analyse():
                 ((f"<= {SK[0] * k1:.0f}" if per[n][i] == SK[0] else f"{per[n][i] * k1:.0f}")
                  if np.isfinite(per[n][i]) else "nan") for n in names) + " |")
     L.append("")
-    s1_100, s1_90 = msk[1.0][0], msk[0.9][0]
-    L += ["## Effect of the -10 % engine", "",
-          "| T_fric [Nm] | min rate 100 % [Nm/rad] | min rate 90 % [Nm/rad] | change |", "|---:|---:|---:|---:|"]
-    for i, Tf in enumerate(TFRIC):
-        L.append(f"| {Tf:g} | {s1_100[i] * k1:.0f} | {s1_90[i] * k1:.0f} | {(s1_90[i] / s1_100[i] - 1) * 100:+.1f} % |")
+    if 0.9 in msk and 1.0 in msk:
+        s1_100, s1_90 = msk[1.0][0], msk[0.9][0]
+        L += ["## Effect of the -10 % engine", "",
+              "| T_fric [Nm] | min rate 100 % [Nm/rad] | min rate 90 % [Nm/rad] | change |", "|---:|---:|---:|---:|"]
+        for i, Tf in enumerate(TFRIC):
+            L.append(f"| {Tf:g} | {s1_100[i] * k1:.0f} | {s1_90[i] * k1:.0f} | {(s1_90[i] / s1_100[i] - 1) * 100:+.1f} % |")
     with open(os.path.join(OUT, "summary.md"), "w") as fh:
         fh.write("\n".join(L) + "\n")
     print("\n".join(L))
 
 
 # ------------------------------------------------------------------------------------- extra studies (OM)
-QS_CUTS = list(np.round(np.arange(0.010, 0.0801, 0.005), 3))   # s, ignition-cut duration
-QS_SK = [1.0, 1.25, 1.5, 1.75]
+QS_CUTS = list(np.round(np.arange(0.010, 0.0801, 0.010), 3))   # s, ignition-cut duration
+QS_SK = [0.5, 1.0]
 QS_ROBUST = (0.02, 0.08)       # s, realistic cut-duration range used for the robust minimum rate
 
 
@@ -383,16 +389,16 @@ def extras(design):
     todo = [(a, b) for a, b in itertools.product(QS_SK, QS_CUTS)
             if not any(abs(r[0] - a) < 1e-9 and abs(r[1] - b) < 1e-9 for r in rows)]
     for sK, cut in todo:
-        o = (f"sK={sK},Tfric={Tf0},ef={ef},pdKStop=0,tT[5]={t_cut0 + cut},tT[6]={t_cut0 + cut + 0.015}")
+        o = (f"Primary_Damper.damper.sK={sK},Primary_Damper.damper.Tfric={Tf0},engine.ef={ef},Primary_Damper.damper.kStop=0,man.tT[5]={t_cut0 + cut},man.tT[6]={t_cut0 + cut + 0.015}")
         d = om_series("Quickshift", o)
         m = d["time"] > T_EVAL
-        rows.append((sK, cut, np.rad2deg(d[f"el[{ipd}].delta"][m].max())))
+        rows.append((sK, cut, np.rad2deg(d[f"{ipd}.delta"][m].max())))
     rows = [r for r in rows if r[0] in QS_SK and any(abs(r[1] - c) < 1e-9 for c in QS_CUTS)]
     fig, ax = plt.subplots(figsize=(9, 4.8))
     for c, sK in enumerate(QS_SK):
         r = [x for x in rows if x[0] == sK]
         ax.plot([x[1] * 1e3 for x in r], [x[2] for x in r], color=plots.SERIES[c], marker="o", ms=5,
-                label=f"stage-1 rate {sK * k1:.0f} Nm/rad")
+                label=f"damper rate {sK * k1:.0f} Nm/rad")
     ax.axhline(S, color="#ec4647", lw=1.5)
     ax.text(QS_CUTS[-1] * 1e3, S, "bump stop ", color="#ec4647", ha="right", va="bottom", fontsize=8)
     ax.axvspan(QS_CUTS[0] * 1e3, QS_ROBUST[0] * 1e3, color="#e6e6e6", lw=0, zorder=0)
@@ -421,13 +427,13 @@ def extras(design):
     L = ["", f"## Quickshift: ignition-cut duration {QS_CUTS[0] * 1e3:.0f} to {QS_CUTS[-1] * 1e3:.0f} ms "
             f"(engine {ef * 100:.0f} %, T_fric {Tf0:g} Nm)", "",
          f"Best/worst over the realistic range {QS_ROBUST[0] * 1e3:.0f} to {QS_ROBUST[1] * 1e3:.0f} ms.", "",
-         "| stage-1 rate [Nm/rad] | travel at 40 ms [deg] | best cut [deg] | worst cut [deg] | worst cut duration [ms] |",
+         "| damper rate [Nm/rad] | travel at 40 ms [deg] | best cut [deg] | worst cut [deg] | worst cut duration [ms] |",
          "|---:|---:|---:|---:|---:|"]
     for sK in QS_SK:
         wc = [r for r in rob if r[0] == sK and r[2] == worst[sK]][0][1]
         L.append(f"| {sK * k1:.0f} | {nom[sK]:.2f} | {best[sK]:.2f} | {worst[sK]:.2f} | {wc * 1e3:.0f} |")
-    L += ["", f"Minimum stage-1 rate for the worst cut duration (no stop contact): {sk_rob * k1:.0f} Nm/rad"
-          if np.isfinite(sk_rob) else "Minimum stage-1 rate for the worst cut duration: outside the swept range."]
+    L += ["", f"Minimum damper rate for the worst cut duration (no stop contact): {sk_rob * k1:.0f} Nm/rad"
+          if np.isfinite(sk_rob) else "Minimum damper rate for the worst cut duration: outside the swept range."]
     with open(os.path.join(OUT, "summary.md"), "a") as fh:
         fh.write("\n".join(L) + "\n")
     print("\n".join(L))
@@ -436,24 +442,24 @@ def extras(design):
     names = ["TipIn", "TipOut", "Quickshift", "RunUp"]
     fig, axs = plt.subplots(3, 4, figsize=(17, 8.5), sharex="col")
     for j, n in enumerate(names):
-        d = om_series(n, f"sK={design['sK']},Tfric={Tf0},ef={ef}")
+        d = om_series(n, f"Primary_Damper.damper.sK={design['sK']},Primary_Damper.damper.Tfric={Tf0},engine.ef={ef}")
         t = d["time"]
         win = (0.95, 1.35) if n != "RunUp" else (0.3, 4.4)
         x = t if n != "RunUp" else runup_rpm(t)
         m = (t >= win[0]) & (t <= win[1])
-        axs[0, j].plot(x[m], np.rad2deg(d[f"el[{ipd}].delta"][m]), color=plots.SERIES[0], lw=1.2)
+        axs[0, j].plot(x[m], np.rad2deg(d[f"{ipd}.delta"][m]), color=plots.SERIES[0], lw=1.2)
         for sgn in (1, -1):
             axs[0, j].axhline(sgn * S, color="#ec4647", lw=1.2)
-        axs[1, j].plot(x[m], d[f"el[{ipd}].tau"][m], color=plots.SERIES[0], lw=1.0, label="damper torque")
+        axs[1, j].plot(x[m], d[f"{ipd}.tau"][m], color=plots.SERIES[0], lw=1.0, label="damper torque")
         axs[1, j].plot(x[m], d["Teng"][m], color=plots.INK2, lw=0.8, label="engine torque")
-        axs[2, j].plot(x[m], d[f"el[{ipd}].Tf"][m], color=plots.SERIES[1], lw=1.0)
+        axs[2, j].plot(x[m], d[f"{ipd}.Tf"][m], color=plots.SERIES[1], lw=1.0)
         axs[0, j].set_title(n, loc="left")
         axs[2, j].set_xlabel("time [s]" if n != "RunUp" else "engine speed [rpm]")
     axs[0, 0].set_ylabel("damper twist [deg]")
     axs[1, 0].set_ylabel("torque [Nm]")
     axs[2, 0].set_ylabel("friction torque T_f [Nm]")
     axs[1, 0].legend(fontsize=8)
-    fig.suptitle(f"Design point: stage-1 rate {design['sK'] * k1:.0f} Nm/rad, T_fric {Tf0:g} Nm, engine {ef * 100:.0f} %, "
+    fig.suptitle(f"Design point: damper rate {design['sK'] * k1:.0f} Nm/rad, T_fric {Tf0:g} Nm, engine {ef * 100:.0f} %, "
                  f"bump stop at +-{S:g} deg (active)", x=0.01, ha="left", fontweight="bold")
     fig.tight_layout()
     fig.savefig(os.path.join(OUT, "06_design_point_timeseries.png"), dpi=110)
@@ -461,23 +467,23 @@ def extras(design):
 
     # 3) run-up: dynamic chain torque vs rpm for several friction levels
     fig, axs = plt.subplots(2, 1, figsize=(11, 7), sharex=True)
-    for c, Tf in enumerate([0.0, 10.0, 20.0, 40.0]):
-        d = om_series("RunUp", f"sK={design['sK']},Tfric={Tf},ef={ef},pdKStop=0")
+    for c, Tf in enumerate([0.0, 30.0, 60.0]):
+        d = om_series("RunUp", f"Primary_Damper.damper.sK={design['sK']},Primary_Damper.damper.Tfric={Tf},engine.ef={ef},Primary_Damper.damper.kStop=0")
         t = d["time"]
         tg = np.arange(t[0], t[-1], 2e-4)
         g = lambda k: np.interp(tg, t, d[k])
         rpm = runup_rpm(tg)
         m = (tg > RUNUP_WIN[0]) & (tg < RUNUP_WIN[1])
-        axs[0].plot(rpm[m], envelope(g(f"el[{ich}].tau"), 2e-4)[m], color=plots.SERIES[c], lw=1.2,
+        axs[0].plot(rpm[m], envelope(g(f"{ich}.tau"), 2e-4)[m], color=plots.SERIES[c], lw=1.2,
                     label=f"T_fric {Tf:g} Nm")
-        axs[1].plot(rpm[m], envelope(np.rad2deg(g(f"el[{ipd}].delta")), 2e-4)[m], color=plots.SERIES[c], lw=1.2)
+        axs[1].plot(rpm[m], envelope(np.rad2deg(g(f"{ipd}.delta")), 2e-4)[m], color=plots.SERIES[c], lw=1.2)
     for ax in axs:
         ax.axvspan(RPM_SPLIT[0], RPM_SPLIT[1], color="#e6e6e6", lw=0, zorder=0)
     axs[0].set_ylabel("Chain dynamic torque\namplitude (> 10 Hz) [Nm]")
     axs[1].set_ylabel("damper twist oscillation\namplitude (> 10 Hz) [deg]")
     axs[1].set_xlabel("engine speed [rpm]")
     axs[0].legend(ncol=4, fontsize=8)
-    axs[0].set_title(f"Run-up at full load: stage-1 rate {design['sK'] * k1:.0f} Nm/rad, engine {ef * 100:.0f} %",
+    axs[0].set_title(f"Run-up at full load: damper rate {design['sK'] * k1:.0f} Nm/rad, engine {ef * 100:.0f} %",
                      loc="left")
     fig.tight_layout()
     fig.savefig(os.path.join(OUT, "07_runup_vs_rpm.png"), dpi=110)

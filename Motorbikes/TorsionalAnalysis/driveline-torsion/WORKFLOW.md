@@ -9,7 +9,7 @@ This covers questions of the type "what happens if we change X": flywheel inerti
 | variant type | modal (L4) | Python transient (L5) | Modelica / sweeps (L5s) | reduced models (L2/L3) | gap |
 |---|---|---|---|---|---|
 | **Primary damper** stiffness, progression, friction, stop | ✅ | ✅ | ✅ `run_damper_study.py` | ✅ | none |
-| **Inertia** change (flywheel / generator, clutch, wheel) | ✅ edit `NODES` | ✅ | ⚠️ possible via `-override=Jn[i]=…`, but there is no generic sweep driver yet | ✅ | generic sweep driver (**U1**) |
+| **Inertia** change (flywheel / generator, clutch, wheel) | ✅ edit `NODES` | ✅ | ⚠️ possible via `-override=<Block>.J=…` (e.g. `Generator.J`), but there is no generic sweep driver yet | ✅ | generic sweep driver (**U1**) |
 | **Gear ratio** (primary, gearbox gear, final drive) | ⚠️ only by hand: the data is already reduced to the crank, and nothing records which gear it was reduced for | ⚠️ same | ⚠️ same | ✅ after reduction | **U2**: reference ratio and the set of nodes behind each ratio, so a ratio change rescales J and k by (i_ref/i_new)². A ratio change *during* a shift is not modelled. |
 | **Extra soft element in series** (e.g. a second damper, a softer shaft) | ✅ new node + element in `NODES`/`ELEMENTS` | ✅ | ✅ (still a chain) | ✅ | Laws other than linear, lash and the primary-damper type need an element library (**U3**) |
 | **Damping device in a branch** (tuned torsional vibration damper, viscous damper, centrifugal pendulum absorber, …) | ✅ (the matrices are built from a generic incidence matrix) | ✅ (generic incidence) | ❌ the export connects only i → i+1 | ❌ `reduce.py` assumes a chain | **U3** generic topology + element library in Modelica and in `reduce.py` |
@@ -48,7 +48,7 @@ The *code* covers damper variants completely. Inertia and series-element variant
 
 ## 3. Implement the variant
 
-- [ ] **Change only `inputs.py`, or a case file (U1).** Never edit the generated `.mo` or the result files.
+- [ ] **Change only `inputs.py`, or a case file (U1).** Never edit the generated Modelica data files (copy them under a new name for Modelica-only variants, see `MODELICA.md`) or the result files.
 - [ ] **Reduce to the crank consistently:** J·n², k·n², with n = ω_node/ω_crank. For a ratio change, rescale **all** nodes and elements behind the changed ratio (U2).
 - [ ] **New element.** Define:
   - its topology (series = new node, or a split of an existing inertia; branch = U3);
@@ -97,7 +97,7 @@ The *code* covers damper variants completely. Inertia and series-element variant
 ## 6. Verification (always, documented in the report)
 
 - [ ] **L0 vs L4:** energy-rule prediction against the modal result (step 4).
-- [ ] **Python vs OpenModelica:** baseline plus one variant, one manoeuvre. The difference should be below 0.5 Nm (it is 0.11 Nm today).
+- [ ] **Python vs OpenModelica:** baseline plus one variant, one manoeuvre. The difference should be below 0.5 Nm (it is 0.06 Nm today).
 - [ ] **Reduced vs full** (if a reduced model is used): baseline plus the extreme variant, using `run_reduction.py` metrics.
 - [ ] **Numerics:** repeat the worst case with the tolerance halved (rtol 1e-8). The peak should change by less than 0.5 %.
 - [ ] **Physics:**

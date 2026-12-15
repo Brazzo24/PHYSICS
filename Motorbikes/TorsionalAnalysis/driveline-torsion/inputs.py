@@ -62,7 +62,7 @@ ELEMENTS = [
     ("Segment5",            13, 14, 9.87e+05,   0.02, "L"),
     ("RotSD1",              14, 15, 2.38e+05,   0.03, "L"),
     ("RotSD2",              15, 16, 1.62e+05,   0.03, "L"),
-    ("Primary_Damper",      16, 17, 1.11e+03,   0.05, "S"),   # soft: spring/rubber damper in primary gear
+    ("Primary_Damper",      16, 17, 4.412e+03,  0.05, "S"),   # 77 Nm/deg (2026-12-09; sheet value was 1.11e3)
     ("Disc_Package",        17, 18, 1.10e+05,   0.05, "L"),
     ("Clutch_to_Primary",   18, 19, 1.10e+05,   0.05, "L"),
     ("RotSD3",              19, 20, 2.72e+04,   0.03, "L"),
@@ -106,17 +106,16 @@ NONLINEAR = {
 #       dT_f/dt = (T_fric * ddelta - |ddelta| * T_f) / phi_presl    -> |T_f| <= T_fric (preload)
 #       (|ddelta| regularised as sqrt(ddelta^2 + w_eps^2) for the solvers)
 #   sK = 1 -> stage 1 rate = sheet value 1.11e3 Nm/rad.  Design variables: sK, T_fric.
-_k1 = 1.11e3
-_d1, _d2 = 4.0, 8.0                                  # deg: end of stage 1, end of the spring table
+_k1 = 77.0 * 180.0 / np.pi                            # 77 Nm/deg = 4412 Nm/rad, linear (2026-12-09)
+_dt = 5.0                                             # deg: table end (= bump stop)
 PRIMARY_DAMPER = dict(
     element="Primary_Damper",
-    phi_pts=np.deg2rad([-_d2, -_d1, 0.0, _d1, _d2]),   # rad   (symmetric; may be made asymmetric)
-    T_pts=np.array([-(_k1 * np.deg2rad(_d1) + 2 * _k1 * np.deg2rad(_d2 - _d1)), -_k1 * np.deg2rad(_d1), 0.0,
-                    _k1 * np.deg2rad(_d1), _k1 * np.deg2rad(_d1) + 2 * _k1 * np.deg2rad(_d2 - _d1)]),  # stage 2 = 2*k1
+    phi_pts=np.deg2rad([-_dt, -_dt / 2, 0.0, _dt / 2, _dt]),   # rad (linear; replace by a measured curve)
+    T_pts=_k1 * np.deg2rad([-_dt, -_dt / 2, 0.0, _dt / 2, _dt]),
     sK=1.0,                                          # scale of the whole spring characteristic
-    phi_stop=np.deg2rad(8.0),                        # bump stop (placeholder; to be confirmed)
-    k_stop=1.0e5,                                    # Nm/rad, bump stop stiffness
-    T_fric=10.0,                                     # Nm, friction disc torque (preload * mu * r)
+    phi_stop=np.deg2rad(5.0),                        # bump stop +-5 deg (2026-12-09)
+    k_stop=1.0e5,                                    # Nm/rad, bump stop stiffness                       # EST
+    T_fric=30.0,                                     # Nm, friction disc torque (2026-12-09: "30 friction damping")
     phi_presl=np.deg2rad(0.05),                      # rad, pre-sliding twist of the friction disc
     w_eps=0.01,                                      # rad/s, regularisation of |ddelta|
 )
@@ -133,7 +132,7 @@ TRANSIENT_J_MIN = 6e-5
 EXC_NODES = [6, 7, 9, 10]               # crank pins, torque shared equally
 CRANK_NODE = 6                          # angle used for the order excitation (transient)
 RESP_ELEMENTS = ["Segment5", "RotSD2", "Primary_Damper", "Disc_Package", "Chain", "RWD1", "Tyre_to_Ground"]
-RPM_MAX = 21000.0                       # rev range of the same engine (crank-torsion-rootcause, EST)
+RPM_MAX = 20000.0                       # analysis range 4000-20000 rpm (2026-12-09)
 ORDERS = np.arange(0.5, 6.01, 0.5)      # V4 with uneven firing: half orders exist (Campbell)
 F_MAX_PLOT = 2500.0                     # Hz, upper limit of the FRF plots
 
@@ -143,7 +142,7 @@ F_MAX_PLOT = 2500.0                     # Hz, upper limit of the FRF plots
 #    Engine torque at the crank pins: piecewise linear table T_pts (t, Nm) for the BASELINE engine,
 #        T_prog = ef * T_table(t) where T_table > 0 (drive side scaled by the engine factor ef),
 #                 T_table(t)      where T_table <= 0 (coast torque unchanged)
-#        + order ripple  sum A_k sin(k*phi_crank) * max(0, T_prog(t)) / ENGINE["T_max"]   (ripple ~ load)
+#        + per-cylinder order excitation (see below)
 #    Speed: dyno on the last node (Generic) follows the table rpm_pts:
 #        T_load = J_total * dw_ref/dt - T_prog(t) - kp * (w_last - w_ref(t))
 #    All nodes start with zero twist at w_ref(0).
@@ -151,24 +150,77 @@ F_MAX_PLOT = 2500.0                     # Hz, upper limit of the FRF plots
 ENGINE = dict(
     T_max=120.0,          # Nm at the crank, full load, baseline engine                # EST
     T_coast=-25.0,        # Nm, closed throttle / ignition cut (engine braking)        # EST
-    ripple={0.5: 10.0, 1.0: 20.0, 1.5: 15.0, 2.0: 60.0, 3.0: 30.0, 4.0: 20.0},   # Nm at T_max, in phase  # EST
 )
+# Torque ripple in the transient models = the real per-cylinder excitation of crank-torsion-rootcause
+# (same as the phasor analysis): every cylinder at its own crank pin, gas + oscillating-mass torque,
+# order phasors tabulated over rpm and interpolated at the actual crank speed.
+#   T_cyl = T_prog/4 + lf(t) * Re(sum_k G_k(rpm) e^{j k phi}) + s(t) * Re(sum_k M_k(rpm) e^{j k phi})
+#   lf = max(0, T_prog)/T_max (gas part follows the load; zero during an ignition cut), s = ramp-in.
+TRANSIENT_MAX_ORDER = 6.0                 # orders 0.5 .. 6 in the time domain (phasor: up to 12)
+EXC_RPM_GRID = np.arange(2000.0, 21001.0, 500.0)
 
 
 def manoeuvres(ef=1.0, ripple=True):
-    """ef: engine torque factor (1.0 baseline, 0.9 for the -10 % engine). Coast torque is not scaled."""
+    """ef: engine torque factor (1.0 baseline, 0.9 for the -10 % engine). Coast torque is not scaled.
+    Speeds (EST): tip-in / tip-out at corner exit 8000 rpm, quickshift (upshift) at 16000 rpm,
+    run-up 4000 -> 20000 rpm at full load."""
     Tm, Tc = ENGINE["T_max"], ENGINE["T_coast"]
-    rip = dict(ENGINE["ripple"]) if ripple else {}
-    base = dict(ef=ef, t_end=2.0, dt_out=2e-4, kp=100.0, ripple=rip, nonlinear=True,
-                rpm_pts=[(0.0, 5000.0), (100.0, 5000.0)])
+    base = dict(ef=ef, t_end=2.0, dt_out=2e-4, kp=100.0, ripple=bool(ripple), nonlinear=True,
+                rpm_pts=[(0.0, 8000.0), (100.0, 8000.0)])
     tipin = dict(base, name="TipIn", T_pts=[(0, 0), (0.2, Tc), (1.0, Tc), (1.02, Tm), (100, Tm)])
     tipout = dict(base, name="TipOut", T_pts=[(0, 0), (0.2, Tm), (1.0, Tm), (1.02, Tc), (100, Tc)])
-    qs = dict(base, name="Quickshift", rpm_pts=[(0.0, 9000.0), (100.0, 9000.0)],      # 40 ms ignition cut
+    qs = dict(base, name="Quickshift", rpm_pts=[(0.0, 16000.0), (100.0, 16000.0)],     # 40 ms ignition cut
               T_pts=[(0, 0), (0.2, Tm), (1.0, Tm), (1.005, Tc), (1.045, Tc), (1.06, Tm), (100, Tm)])
-    runup = dict(base, name="RunUp", t_end=4.4, rpm_pts=[(0.0, 3000.0), (0.4, 3000.0), (4.4, 13000.0), (100, 13000.0)],
+    runup = dict(base, name="RunUp", t_end=4.4, rpm_pts=[(0.0, 4000.0), (0.4, 4000.0), (4.4, 20000.0), (100, 20000.0)],
                  T_pts=[(0, 0), (0.2, Tm), (100, Tm)])
-    lin = dict(tipin, name="TipInLinear", nonlinear=False, ripple={})
-    return [tipin, tipout, qs, runup, lin]
+    lin = dict(tipin, name="TipInLinear", nonlinear=False, ripple=False)
+    return [tipin, tipout, qs, runup, lin, upshift(ef=ef, ripple=ripple)]
+
+
+def upshift(rpm=16000.0, t_cut=None, T_cap=None, ef=1.0, ripple=True, g_from=4, g_to=5, name="Upshift45"):
+    """Upshift with a real ratio change (section 8): ignition cut, old dog out, free flight, new dog in,
+    clutch slips to synchronise the crank, torque returns after t_cut."""
+    Tm, Tc = ENGINE["T_max"], ENGINE["T_coast"]
+    sh = dict(SHIFT, t_cut=SHIFT["t_cut"] if t_cut is None else t_cut)
+    t0, tc = sh["t0"], sh["t_cut"]
+    q = GEARBOX["ratios"]
+    return dict(name=name, ef=ef, t_end=t0 + 0.4, dt_out=1e-4, kp=100.0, ripple=bool(ripple), nonlinear=True,
+                rpm_pts=[(0.0, rpm), (100.0, rpm)],
+                T_pts=[(0, 0), (0.2, Tm), (t0, Tm), (t0 + sh["dt_off"], Tc), (t0 + tc, Tc),
+                       (t0 + tc + sh["dt_on"], Tm), (100, Tm)],
+                clutch=dict(CLUTCH, T_cap=CLUTCH["T_cap"] if T_cap is None else T_cap),
+                shift=dict(sh, q_old=q[g_from] / q[GEARBOX["ref_gear"]], q_new=q[g_to] / q[GEARBOX["ref_gear"]],
+                           g_from=g_from, g_to=g_to))
+
+
+# --------------------------------------------------------------------------------------------
+# 8) Clutch slip and gear change (2026-12-14)
+#    Ratios are speed ratios (output / input). The sheet is assumed to be referred to crank speed
+#    in GEARBOX["ref_gear"] (EST); downstream of the gearbox everything stays in that referral and the
+#    gearbox block applies q = ratio(gear) / ratio(ref_gear) to the speed (and 1/q to the torque).
+# --------------------------------------------------------------------------------------------
+PRIMARY_RATIO = 0.48                       # clutch speed / crank speed (measured data 2026-12-14)
+GEARBOX = dict(
+    element="RotSD3",                      # PrimaryShaft -> SecondaryShaft; its k, c become the dog contact
+    ratios={4: 0.80, 5: 0.87},             # output / input speed (data 2026-12-14)
+    ref_gear=4,                            # EST: gear the sheet is referred to
+    dog_gap=np.radians(10.0) / (PRIMARY_RATIO * 0.80),   # EST: +-10 deg dog free play (20 deg window) at the output,
+                                           #      referred to crank angle (/ overall ratio in ref gear)
+)
+CLUTCH = dict(
+    element="Disc_Package",                # Clutch_PD (basket) -> ClutchPackage; slips at T_cap
+    T_cap=290.0,                           # slip torque [Nm at crank]: 700 Nm output-shaft peak x 0.418 (5th)  # EST
+    n=4.0,                                 # sharpness of the stick -> slip transition (1 = Dahl)
+    w_eps=0.01,                            # rad/s, regularisation of |slip rate|
+)
+SHIFT = dict(
+    t0=1.0,                                # ignition cut starts [s]
+    dt_off=0.005,                          # torque ramp down [s]
+    t_cut=0.040,                           # ignition cut duration [s]; measured shifts 0.033 .. 0.071 s
+    dt_on=0.015,                           # torque ramp back [s]
+    t_dis=0.005, dt_dis=0.005,             # old dog unloads/disengages: from t0 + t_dis over dt_dis   # EST
+    t_eng=0.015,                           # new dog starts to engage (free flight over) at t0 + t_eng    # EST
+)
 
 
 # --------------------------------------------------------------------------------------------
@@ -180,7 +232,7 @@ import os as _os
 ROOTCAUSE_DIR = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "crank-torsion-rootcause")
 FIRING = "A"                       # firing variant of crank-torsion-rootcause inputs.engine()   # EST
 CYLINDER_NODES = {"A1": 6, "B1": 7, "A2": 9, "B2": 10}   # cylinder -> crank-pin node of this sheet  # EST
-PHASOR_RPM = (3000.0, 21000.0, 25.0)                     # rpm min, max, step
-RPM_OPERATING = (8000.0, 20000.0)                        # EST (crank-torsion-rootcause)
+PHASOR_RPM = (4000.0, 20000.0, 25.0)                     # rpm min, max, step (2026-12-09)
+RPM_OPERATING = (4000.0, 20000.0)                        # analysis range (2026-12-09)
 PHASOR_ORDERS = np.arange(0.5, 12.01, 0.5)
 PHASOR_ELEMENTS = ["Segment2", "Half_MainJournal1", "RotSD2", "Primary_Damper", "RotSD3", "Chain", "RWD1"]

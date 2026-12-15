@@ -146,5 +146,5 @@ print(rd.verify_modal(full, dr, info))                      # (mode, f_red, full
 # transient: transient.Simulator(dr, man, inputs, info["pd"]).run()
 ```
 ```bash
-python export_modelica.py 5-mass centroid    # -> modelica/DrivelineTorsion_5mass_centroid.mo + run_DrivelineTorsion_5mass_centroid.mos
+python export_modelica.py 5-mass centroid    # -> Models/V4_5mass_centroid.mo (diagram) + Data/Dampers/Baseline_5mass_centroid.mo (see MODELICA.md)
 ```

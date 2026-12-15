@@ -68,6 +68,22 @@ def engine_excitation(inp, dl, rpm, orders, gas=True, inertia=True):
                             np.array(fire), np.array(A), Tm, e.imep_bar)
 
 
+_TABLES = {}
+
+
+def excitation_tables(inp, dl):
+    """Per-cylinder order phasors on inp.EXC_RPM_GRID for the transient models (orders <= TRANSIENT_MAX_ORDER).
+    Returns dict(nodes [c], orders [k], grid [r], G [c, r, k] gas, M [c, r, k] oscillating mass) incl. firing phase."""
+    orders = np.arange(0.5, inp.TRANSIENT_MAX_ORDER + 1e-9, 0.5)
+    key = (tuple(dl.node_names), tuple(orders), tuple(inp.EXC_RPM_GRID), inp.FIRING)
+    if key not in _TABLES:
+        g = engine_excitation(inp, dl, inp.EXC_RPM_GRID, orders, gas=True, inertia=False)
+        m = engine_excitation(inp, dl, inp.EXC_RPM_GRID, orders, gas=False, inertia=True)
+        _TABLES[key] = dict(nodes=g.nodes, names=g.names, orders=orders, grid=np.asarray(inp.EXC_RPM_GRID, float),
+                            G=g.A, M=m.A, fire_deg=g.fire_deg)
+    return _TABLES[key]
+
+
 def ripple_excitation(inp, dl, rpm, ripple):
     """Excitation of the transient model: sum_k A_k sin(k phi_crank), shared equally by the crank pins
     (used to verify the phasor solver against the time-domain model). sin -> phasor -j."""

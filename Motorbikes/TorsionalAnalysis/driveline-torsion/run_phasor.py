@@ -27,39 +27,41 @@ def amp_total(res, Tm, e):
 
 # ------------------------------------------------------------------------------- verification
 def verify_time_domain(rpms=(6000.0, 10000.0)):
-    """Linear transient at constant speed with the transient model's ripple excitation, FFT over whole
-    cycles (referenced to the actual crank angle) vs the phasor solution of the same excitation."""
+    """Linear transient at constant full-load speed with the transient model's per-cylinder excitation
+    (orders <= TRANSIENT_MAX_ORDER), FFT over whole cycles referenced to the actual crank angle, vs the
+    phasor solution of the same excitation."""
     dl = model.build_transient(inputs)
-    rip = inputs.ENGINE["ripple"]
     ic = dl.locate(inputs.NODES[inputs.CRANK_NODE - 1][0])
-    rows = []
+    orders = np.arange(0.5, inputs.TRANSIENT_MAX_ORDER + 1e-9, 0.5)
+    rows, cpu = [], 0.0
     for rpm in rpms:
         path = os.path.join(OUT, f"verify_td_{rpm:.0f}.npz")
         if os.path.exists(path):
             d = dict(np.load(path))
         else:
-            man = dict(name="Steady", ef=1.0, t_end=1.6, dt_out=5e-5, kp=100.0, ripple=rip, nonlinear=False,
+            man = dict(name="Steady", ef=1.0, t_end=1.6, dt_out=5e-5, kp=100.0, ripple=True, nonlinear=False,
                        rpm_pts=[(0.0, rpm), (100.0, rpm)],
                        T_pts=[(0, 0), (0.2, inputs.ENGINE["T_max"]), (100, inputs.ENGINE["T_max"])])
             r = transient.Simulator(dl, man, inputs).run()
             d = dict(t=r["t"], phi_c=r["phi"][:, ic], tq=r["tq"], cpu=r["cpu"])
             np.savez(path, **d)
+        cpu = max(cpu, float(d["cpu"]))
         Tcyc = 120.0 / rpm
         n_cyc = int(0.4 / Tcyc)
         m = d["t"] >= d["t"][-1] - n_cyc * Tcyc
         th = d["phi_c"][m]
-        exc = ph.ripple_excitation(inputs, dl, np.array([rpm]), rip)
+        exc = ph.engine_excitation(inputs, dl, np.array([rpm]), orders)
         res = ph.solve(dl, exc)
         for nm in inputs.PHASOR_ELEMENTS:
             if nm not in dl.el_names:
                 continue
             e = dl.el_index(nm)
             x = d["tq"][m, e] - d["tq"][m, e].mean()
-            for j, k in enumerate(exc.orders):
+            for j, k in enumerate(orders):
                 c_td = 2 * np.mean(x * np.exp(-1j * k * th))
                 c_ph = res.T[0, j, e]
                 rows.append((rpm, nm, k, abs(c_ph), abs(c_td), np.rad2deg(np.angle(c_td / c_ph)) if abs(c_ph) > 0 else 0))
-    return rows, d["cpu"]
+    return rows, cpu
 
 
 # ------------------------------------------------------------------------------- main
@@ -94,6 +96,13 @@ def main():
     r1 = ph.solve(dl, e1, np.broadcast_to(F1, (1, len(fr), dl.n)).copy())
     X_modal = q @ Phi.T
     td, cpu_td = verify_time_domain()
+
+    def _err(thr, rpm_=None):
+        sel = [r for r in td if r[3] > thr * max(x[3] for x in td if x[1] == r[1] and x[0] == r[0])
+               and (rpm_ is None or r[0] == rpm_)]
+        return (max(abs(r[4] / r[3] - 1) for r in sel) * 100, max(abs((r[5] + 180) % 360 - 180) for r in sel))
+    err_amp, err_ph = _err(0.25)
+    err_small, _ = _err(0.10)
     ci = {}
     for r_ in (6000, 10000):
         d_ = np.load(os.path.join(OUT, f"verify_td_{r_}.npz"))
@@ -101,22 +110,18 @@ def main():
         res_ = d_["phi_c"][m_] - np.polyval(np.polyfit(d_["t"][m_], d_["phi_c"][m_], 1), d_["t"][m_])
         ci[r_] = np.rad2deg(0.5 * (res_.max() - res_.min()))
     ci6, ci10 = ci[6000], ci[10000]
-    td_amp = [r for r in td if r[3] > 0.10 * max(x[3] for x in td if x[1] == r[1] and x[0] == r[0])]
-    err_amp = max(abs(r[4] / r[3] - 1) for r in td_amp) * 100
-    err_ph = max(abs((r[5] + 180) % 360 - 180) for r in td_amp)
-    err10 = max(abs(r[4] / r[3] - 1) for r in td_amp if r[0] == 10000.0) * 100
     L += ["## Verification", "",
           f"* Phasor solver vs `modal.frf` (unit pin torque): max rel. difference "
           f"{np.abs(r1.T[0] - tq_frf).max() / np.abs(tq_frf).max():.1e}.",
           f"* Energy balance (input power = dissipated power, all rpm and orders): max rel. error "
           f"{np.abs(pin - pdis).max() / np.abs(pin).max():.1e}.",
-          f"* Time domain: linear transient at constant speed (transient-model ripple excitation, 6000 and "
-          f"10000 rpm), FFT over whole cycles vs phasor of the same excitation: amplitude within "
-          f"{err_amp:.2f} %, phase within {err_ph:.2f} deg for every order carrying > 10 % of the element's largest "
-          f"component; at 10000 rpm within {err10:.1f} %. The 6000 rpm differences (+2..5 %) are physical: the transient "
-          f"applies the excitation synchronously with the actual crank angle, and the cyclic irregularity (crank "
-          f"angle oscillation +-{ci6:.1f} deg at 6000 rpm, +-{ci10:.1f} deg at 10000 rpm) modulates it into "
-          f"neighbouring orders, which the constant-speed phasor model does not contain. "
+          f"* Time domain: linear transient at constant speed (same per-cylinder excitation, orders <= "
+          f"{inputs.TRANSIENT_MAX_ORDER:g}, 6000 and 10000 rpm), FFT over whole cycles vs phasor of the same "
+          f"excitation: every order carrying > 25 % of an element's largest component within {err_amp:.1f} % and "
+          f"{err_ph:.1f} deg; smaller components (10..25 %) within {err_small:.0f} %. The differences are physical: "
+          f"the transient applies the excitation synchronously with the actual crank angle, and the cyclic "
+          f"irregularity (crank angle oscillation +-{ci6:.1f} deg at 6000 rpm, +-{ci10:.1f} deg at 10000 rpm) "
+          f"modulates it into neighbouring orders, which the constant-speed phasor model does not contain. "
           f"Phasor: < 0.1 s for both speeds; transient {cpu_td:.0f} s per speed.",
           f"* Modal superposition with diagonal damping vs exact solve: max rel. difference "
           f"{np.abs(X_modal - res.X).max() / np.abs(res.X).max() * 100:.1f} % (non-proportional damping) "

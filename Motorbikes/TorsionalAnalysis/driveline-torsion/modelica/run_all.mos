@@ -1,7 +1,10 @@
-// Run with:  omc run_all.mos > omc_log.txt   (the log holds the timings; or open DrivelineTorsion.mo in OMEdit)
-loadFile("DrivelineTorsion.mo"); getErrorString();
-simulate(DrivelineTorsion.Examples.TipIn, outputFormat="csv", variableFilter="time|Teng|el\\[[0-9]+\\]\\.tau|el\\[[0-9]+\\]\\.delta|el\\[12\\]\\.Tf|node\\[[0-9]+\\]\\.w"); getErrorString();
-simulate(DrivelineTorsion.Examples.TipOut, outputFormat="csv", variableFilter="time|Teng|el\\[[0-9]+\\]\\.tau|el\\[[0-9]+\\]\\.delta|el\\[12\\]\\.Tf|node\\[[0-9]+\\]\\.w"); getErrorString();
-simulate(DrivelineTorsion.Examples.Quickshift, outputFormat="csv", variableFilter="time|Teng|el\\[[0-9]+\\]\\.tau|el\\[[0-9]+\\]\\.delta|el\\[12\\]\\.Tf|node\\[[0-9]+\\]\\.w"); getErrorString();
-simulate(DrivelineTorsion.Examples.RunUp, outputFormat="csv", variableFilter="time|Teng|el\\[[0-9]+\\]\\.tau|el\\[[0-9]+\\]\\.delta|el\\[12\\]\\.Tf|node\\[[0-9]+\\]\\.w"); getErrorString();
-simulate(DrivelineTorsion.Examples.TipInLinear, outputFormat="csv", variableFilter="time|Teng|el\\[[0-9]+\\]\\.tau|el\\[[0-9]+\\]\\.delta|el\\[12\\]\\.Tf|node\\[[0-9]+\\]\\.w"); getErrorString();
+// Run with:  omc run_all.mos > omc_log.txt   (the log holds the timings)
+// or open DrivelineTorsion/package.mo in OMEdit / Dymola (needs the Modelica Standard Library 4.0.0)
+loadModel(Modelica, {"4.0.0"}); getErrorString();
+loadFile("DrivelineTorsion/package.mo"); getErrorString();
+simulate(DrivelineTorsion.Examples.TipIn, outputFormat="csv", variableFilter="time|engine\\.Teng|[A-Za-z0-9_]+\\.(tau|delta|Tf|Tc|w|tauOld|tauNew)"); getErrorString();
+simulate(DrivelineTorsion.Examples.TipOut, outputFormat="csv", variableFilter="time|engine\\.Teng|[A-Za-z0-9_]+\\.(tau|delta|Tf|Tc|w|tauOld|tauNew)"); getErrorString();
+simulate(DrivelineTorsion.Examples.Quickshift, outputFormat="csv", variableFilter="time|engine\\.Teng|[A-Za-z0-9_]+\\.(tau|delta|Tf|Tc|w|tauOld|tauNew)"); getErrorString();
+simulate(DrivelineTorsion.Examples.RunUp, outputFormat="csv", variableFilter="time|engine\\.Teng|[A-Za-z0-9_]+\\.(tau|delta|Tf|Tc|w|tauOld|tauNew)"); getErrorString();
+simulate(DrivelineTorsion.Examples.TipInLinear, outputFormat="csv", variableFilter="time|engine\\.Teng|[A-Za-z0-9_]+\\.(tau|delta|Tf|Tc|w|tauOld|tauNew)"); getErrorString();
+simulate(DrivelineTorsion.Examples.Upshift45, outputFormat="csv", variableFilter="time|engine\\.Teng|[A-Za-z0-9_]+\\.(tau|delta|Tf|Tc|w|tauOld|tauNew)"); getErrorString();

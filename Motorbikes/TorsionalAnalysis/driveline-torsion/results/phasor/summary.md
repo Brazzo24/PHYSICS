@@ -1,55 +1,55 @@
 # Phasor (order-domain) analysis
 
-Engine excitation: crank-torsion-rootcause (firing 'A', fire angles A1 315 deg, B1 695 deg, A2 495 deg, B2 155 deg), cylinders on nodes A1->CrankPin1, B1->CrankPin2, A2->CrankPin3, B2->CrankPin4. Orders 0.5..12, 3000..21000 rpm. Linear model (stage-1 damper rate, no friction disc, no lash). Operating range 8000..20000 rpm.
+Engine excitation: crank-torsion-rootcause (firing 'A', fire angles A1 315 deg, B1 695 deg, A2 495 deg, B2 155 deg), cylinders on nodes A1->CrankPin1, B1->CrankPin2, A2->CrankPin3, B2->CrankPin4. Orders 0.5..12, 4000..20000 rpm. Linear model (stage-1 damper rate, no friction disc, no lash). Operating range 4000..20000 rpm.
 
 ## Verification
 
-* Phasor solver vs `modal.frf` (unit pin torque): max rel. difference 2.6e-11.
-* Energy balance (input power = dissipated power, all rpm and orders): max rel. error 4.1e-14.
-* Time domain: linear transient at constant speed (transient-model ripple excitation, 6000 and 10000 rpm), FFT over whole cycles vs phasor of the same excitation: amplitude within 5.24 %, phase within 2.67 deg for every order carrying > 10 % of the element's largest component; at 10000 rpm within 1.8 %. The 6000 rpm differences (+2..5 %) are physical: the transient applies the excitation synchronously with the actual crank angle, and the cyclic irregularity (crank angle oscillation +-0.7 deg at 6000 rpm, +-0.2 deg at 10000 rpm) modulates it into neighbouring orders, which the constant-speed phasor model does not contain. Phasor: < 0.1 s for both speeds; transient 9 s per speed.
-* Modal superposition with diagonal damping vs exact solve: max rel. difference 3.0 % (non-proportional damping) -> amplitudes use the exact solve, the modal split is for interpretation only.
+* Phasor solver vs `modal.frf` (unit pin torque): max rel. difference 8.3e-12.
+* Energy balance (input power = dissipated power, all rpm and orders): max rel. error 1.7e-14.
+* Time domain: linear transient at constant speed (same per-cylinder excitation, orders <= 6, 6000 and 10000 rpm), FFT over whole cycles vs phasor of the same excitation: every order carrying > 25 % of an element's largest component within 5.4 % and 4.1 deg; smaller components (10..25 %) within 11 %. The differences are physical: the transient applies the excitation synchronously with the actual crank angle, and the cyclic irregularity (crank angle oscillation +-0.9 deg at 6000 rpm, +-0.4 deg at 10000 rpm) modulates it into neighbouring orders, which the constant-speed phasor model does not contain. Phasor: < 0.1 s for both speeds; transient 34 s per speed.
+* Modal superposition with diagonal damping vs exact solve: max rel. difference 3.7 % (non-proportional damping) -> amplitudes use the exact solve, the modal split is for interpretation only.
 
 ## Mode x order crossings in the operating range, ranked by the crank-nose torque (Segment2, amplitude of that order within +-3 % rpm)
 
 | mode | f [Hz] | order | rpm | phase-star eff. | Segment2 [Nm] | Half_MainJournal1 [Nm] | RotSD2 [Nm] | Primary_Damper [Nm] | RotSD3 [Nm] | Chain [Nm] | RWD1 [Nm] | dissipated [W] |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| M5 | 771 | 3 | 15413 | 0.68 | 1203.4 | 1221.3 | 243.6 | 29.3 | 41.9 | 10.9 | 1.3 | 1372 |
-| M5 | 771 | 3.5 | 13211 | 0.61 | 859.5 | 872.3 | 165.3 | 19.9 | 28.5 | 7.4 | 0.9 | 649 |
-| M5 | 771 | 4 | 11560 | 0.72 | 682.2 | 692.5 | 141.2 | 17.0 | 24.4 | 6.3 | 0.8 | 454 |
-| M5 | 771 | 5.5 | 8407 | 0.78 | 464.9 | 471.9 | 88.7 | 10.7 | 15.3 | 4.0 | 0.5 | 189 |
-| M5 | 771 | 2.5 | 18495 | 0.25 | 446.8 | 453.5 | 92.6 | 11.1 | 16.0 | 4.1 | 0.5 | 197 |
-| M5 | 771 | 4.5 | 10275 | 0.50 | 424.5 | 430.9 | 89.5 | 10.8 | 15.3 | 4.0 | 0.5 | 182 |
-| M5 | 771 | 5 | 9248 | 0.50 | 353.8 | 359.1 | 72.0 | 8.7 | 12.3 | 3.2 | 0.4 | 120 |
-| M6 | 860 | 3 | 17200 | 0.35 | 195.3 | 196.7 | 33.3 | 3.2 | 19.0 | 3.7 | 0.4 | 23 |
-| M7 | 1301 | 5.5 | 14193 | 0.78 | 167.5 | 156.2 | 140.8 | 9.1 | 3.1 | 0.2 | 0.0 | 141 |
-| M7 | 1301 | 4 | 19515 | 0.71 | 151.3 | 141.1 | 150.0 | 9.7 | 3.3 | 0.2 | 0.0 | 152 |
-| M7 | 1301 | 4.5 | 17347 | 0.44 | 112.5 | 104.9 | 120.1 | 7.7 | 2.6 | 0.2 | 0.0 | 95 |
-| M7 | 1301 | 5 | 15612 | 0.47 | 107.5 | 100.3 | 108.5 | 7.0 | 2.4 | 0.2 | 0.0 | 79 |
-| M6 | 860 | 3.5 | 14743 | 0.51 | 93.3 | 94.0 | 23.8 | 2.3 | 14.3 | 2.8 | 0.3 | 9 |
-| M8 | 1932 | 6.5 | 17837 | 0.57 | 89.5 | 69.7 | 131.8 | 5.3 | 1.8 | 0.1 | 0.0 | 98 |
+| M5 | 777 | 3 | 15542 | 0.65 | 869.4 | 881.6 | 144.5 | 50.3 | 78.4 | 19.8 | 2.3 | 1009 |
+| M5 | 777 | 3.5 | 13322 | 0.61 | 636.1 | 645.1 | 98.0 | 34.2 | 53.2 | 13.4 | 1.6 | 479 |
+| M5 | 777 | 4 | 11656 | 0.74 | 507.9 | 515.1 | 86.8 | 30.1 | 47.0 | 11.9 | 1.4 | 358 |
+| M5 | 777 | 5.5 | 8477 | 0.78 | 345.9 | 350.8 | 53.2 | 18.6 | 29.0 | 7.3 | 0.9 | 141 |
+| M5 | 777 | 2.5 | 18650 | 0.25 | 328.9 | 333.6 | 56.4 | 19.6 | 30.6 | 7.7 | 0.9 | 152 |
+| M5 | 777 | 4.5 | 10361 | 0.51 | 307.3 | 311.6 | 54.3 | 18.9 | 29.3 | 7.4 | 0.9 | 139 |
+| M5 | 777 | 5 | 9325 | 0.49 | 247.3 | 250.9 | 41.4 | 14.5 | 22.3 | 5.6 | 0.7 | 83 |
+| M5 | 777 | 6.5 | 7173 | 0.71 | 196.3 | 199.1 | 34.6 | 12.1 | 18.8 | 4.7 | 0.6 | 57 |
+| M6 | 868 | 3 | 17351 | 0.33 | 191.0 | 192.2 | 29.2 | 6.1 | 37.9 | 7.3 | 0.8 | 27 |
+| M5 | 777 | 6 | 7771 | 0.52 | 175.2 | 177.7 | 30.5 | 10.6 | 16.6 | 4.2 | 0.5 | 44 |
+| M5 | 777 | 7.5 | 6217 | 0.86 | 170.6 | 173.0 | 26.4 | 9.2 | 14.3 | 3.6 | 0.4 | 35 |
+| M5 | 777 | 8.5 | 5485 | 0.84 | 104.9 | 106.4 | 18.8 | 6.5 | 10.3 | 2.6 | 0.3 | 17 |
+| M7 | 1317 | 5.5 | 14371 | 0.77 | 104.2 | 96.8 | 78.2 | 12.2 | 4.0 | 0.3 | 0.0 | 82 |
+| M6 | 868 | 3.5 | 14873 | 0.50 | 91.1 | 91.7 | 21.2 | 5.0 | 28.9 | 5.5 | 0.6 | 12 |
 
 ## Dynamic torque per element (all orders superposed, linear)
 
 | element | max half p-p in operating range [Nm] | at rpm | max total torque [Nm] | dominant order there |
 |---|---:|---:|---:|---:|
-| Segment2 | 1473.2 | 15400 | 1504.3 | 3 |
-| Half_MainJournal1 | 1479.9 | 15400 | 1519.5 | 3 |
-| RotSD2 | 487.3 | 15450 | 609.1 | 3 |
-| Primary_Damper | 40.1 | 15425 | 175.7 | 3 |
-| RotSD3 | 47.8 | 15450 | 190.4 | 3 |
-| Chain | 13.8 | 15425 | 154.2 | 3 |
-| RWD1 | 6.5 | 11525 | 144.7 | 0.5 |
+| Segment2 | 1143.1 | 15550 | 1205.5 | 3 |
+| Half_MainJournal1 | 1153.4 | 15550 | 1212.2 | 3 |
+| RotSD2 | 313.7 | 15575 | 433.7 | 3 |
+| Primary_Damper | 93.9 | 4050 | 219.4 | 2 |
+| RotSD3 | 93.8 | 15600 | 238.4 | 3 |
+| Chain | 56.5 | 4000 | 170.0 | 0.5 |
+| RWD1 | 62.7 | 4000 | 156.0 | 0.5 |
 
 ## Operating point of figure 04
 
-M5 (771 Hz) x order 3 at 15425 rpm: Segment2 torque 1203.4 Nm, loss angle (torque vs elastic torque) 0.4 deg, dissipated 1372 W.
+M5 (777 Hz) x order 3 at 15550 rpm: Segment2 torque 868.9 Nm, loss angle (torque vs elastic torque) 0.4 deg, dissipated 1009 W.
 
 ## Phase-star efficiency of the crank modes at the main orders
 
 | mode | f [Hz] | o0.5 | o1 | o1.5 | o2 | o2.5 | o3 | o3.5 | o4 | o4.5 | o5 | o5.5 | o6 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| M4 | 355 | 0.06 | 0.15 | 0.20 | 0.94 | 0.29 | 0.13 | 0.42 | 0.77 | 0.50 | 0.10 | 0.59 | 0.50 |
-| M5 | 771 | 0.13 | 0.77 | 0.38 | 0.86 | 0.25 | 0.68 | 0.61 | 0.72 | 0.50 | 0.50 | 0.78 | 0.51 |
-| M6 | 860 | 0.07 | 0.39 | 0.29 | 0.94 | 0.25 | 0.35 | 0.51 | 0.77 | 0.48 | 0.26 | 0.67 | 0.51 |
-| M7 | 1301 | 0.13 | 0.68 | 0.40 | 0.86 | 0.17 | 0.61 | 0.62 | 0.71 | 0.44 | 0.47 | 0.78 | 0.49 |
-| M8 | 1932 | 0.12 | 0.98 | 0.36 | 0.14 | 0.14 | 0.87 | 0.56 | 0.18 | 0.38 | 0.65 | 0.69 | 0.22 |
+| M4 | 367 | 0.06 | 0.17 | 0.20 | 0.94 | 0.29 | 0.15 | 0.43 | 0.77 | 0.50 | 0.11 | 0.60 | 0.50 |
+| M5 | 777 | 0.13 | 0.74 | 0.37 | 0.89 | 0.25 | 0.65 | 0.61 | 0.74 | 0.51 | 0.49 | 0.78 | 0.52 |
+| M6 | 868 | 0.06 | 0.37 | 0.28 | 0.94 | 0.25 | 0.33 | 0.50 | 0.77 | 0.48 | 0.25 | 0.67 | 0.51 |
+| M7 | 1317 | 0.13 | 0.71 | 0.40 | 0.83 | 0.16 | 0.63 | 0.62 | 0.68 | 0.43 | 0.49 | 0.77 | 0.48 |
+| M8 | 1939 | 0.12 | 0.98 | 0.36 | 0.14 | 0.14 | 0.87 | 0.56 | 0.18 | 0.38 | 0.65 | 0.69 | 0.22 |
