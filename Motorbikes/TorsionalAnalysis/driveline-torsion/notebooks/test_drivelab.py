@@ -63,3 +63,27 @@ def test_clutch_sync_time_and_heat():
     heat = r.energy["dissipated c"][-1]                  # slip heat + damped ringing of the disc
     assert abs(heat / (0.5 * jred(J1, J2) * dw**2) - 1) < 0.005
     assert abs(r.energy["balance error"]).max() < 1e-3 * heat
+
+
+def test_bilinear_frequency():
+    kc = 0.48 * K
+    ch = dl.Chain()
+    ch.inertia("a", J1); ch.inertia("b", J2)
+    ch.damper("s", "a", "b", K, k_coast=kc)
+    r = ch.simulate(0.05, phi0={"a": 0.01})
+    d = r.delta("s")
+    up = r.t[1:][(d[:-1] < 0) & (d[1:] >= 0)]
+    f_sim = 1.0 / np.mean(np.diff(up))
+    f1, f2 = np.sqrt(K / jred(J1, J2)) / (2 * np.pi), np.sqrt(kc / jred(J1, J2)) / (2 * np.pi)
+    assert abs(f_sim / (2 * f1 * f2 / (f1 + f2)) - 1) < 3e-3
+    assert abs(d.min() / d.max() + np.sqrt(K / kc)) < 1e-2      # coast swing larger by sqrt(k/k_coast)
+
+
+def test_slipper_coast_capacity():
+    ch = dl.Chain()
+    ch.inertia("a", J1, w0=0.0); ch.ground("g", 0.0)
+    ch.clutch("c", "a", "g", Tc=200.0, Tc_coast=15.0, k=1e6)
+    ch.torque("a", -40.0)
+    r = ch.simulate(0.05)
+    assert abs(r.tau("c")[-1] + 15.0) < 0.2
+    assert abs((r.w("a")[-1] - r.w("a")[len(r.t) // 2]) / (r.t[-1] - r.t[len(r.t) // 2]) / (-25.0 / J1) - 1) < 0.02

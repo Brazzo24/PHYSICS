@@ -109,14 +109,17 @@ class Chain:
         return self._add(name, "spring", a, b, k=k, c=c)
 
     def damper(self, name, a, b, k, Tf=0.0, c=0.0, phi_stop=None, k_stop=1e5, phi_presl=np.radians(0.05),
-               w_eps=1e-3, n=4.0):
-        """Primary damper: spring k + friction disc Tf in parallel (+ bump stop at +-phi_stop)."""
+               w_eps=1e-3, n=4.0, k_coast=None):
+        """Primary damper: spring k + friction disc Tf in parallel (+ bump stop at +-phi_stop).
+        k_coast: rate for negative twist (asymmetric, bilinear spring); default = k."""
         return self._add(name, "damper", a, b, k=k, Tf=Tf, c=c, phi_stop=phi_stop, k_stop=k_stop,
-                         phi_presl=phi_presl, w_eps=w_eps, n=n)
+                         phi_presl=phi_presl, w_eps=w_eps, n=n, k_coast=k if k_coast is None else k_coast)
 
-    def clutch(self, name, a, b, Tc, k=1.1e5, c=0.0, w_eps=1e-3, n=4.0):
-        """Clutch: disc package k in series with friction that slips at Tc (c damps the elastic part only)."""
-        return self._add(name, "clutch", a, b, Tc=Tc, k=k, c=c, w_eps=w_eps, n=n)
+    def clutch(self, name, a, b, Tc, k=1.1e5, c=0.0, w_eps=1e-3, n=4.0, Tc_coast=None):
+        """Clutch: disc package k in series with friction that slips at Tc (c damps the elastic part only).
+        Tc_coast: slip torque for negative torque (anti-hopping clutch); default = Tc."""
+        return self._add(name, "clutch", a, b, Tc=Tc, k=k, c=c, w_eps=w_eps, n=n,
+                         Tc_coast=Tc if Tc_coast is None else Tc_coast)
 
     def dog(self, name, a, b, k, c=0.0, gap=0.0, t_on=0.0, ratio=1.0):
         """Dog / gear contact: free play +-gap, active from t_on. Relative angle th, d(th)/dt = ratio*w_a - w_b
@@ -171,7 +174,7 @@ class Chain:
             return p["k"] * d + p["c"] * v, 1.0, d, None
         if e.kind == "damper":
             Tf = x[e.istate]
-            T = p["k"] * d + p["c"] * v + Tf
+            T = (p["k"] if d >= 0 else p["k_coast"]) * d + p["c"] * v + Tf
             if p["phi_stop"] is not None:
                 T += p["k_stop"] * (max(0.0, d - p["phi_stop"]) + min(0.0, d + p["phi_stop"]))
             rate = smooth_friction_rate(v, Tf, p["Tf"] / p["phi_presl"], p["Tf"], p["n"], p["w_eps"]) \
@@ -179,7 +182,7 @@ class Chain:
             return T, 1.0, d, rate
         if e.kind == "clutch":
             Tc = x[e.istate]
-            rate = smooth_friction_rate(v, Tc, p["k"], p["Tc"], p["n"], p["w_eps"])
+            rate = smooth_friction_rate(v, Tc, p["k"], p["Tc"] if Tc >= 0 else p["Tc_coast"], p["n"], p["w_eps"])
             return Tc + p["c"] / p["k"] * rate, 1.0, d, rate
         raise ValueError(e.kind)
 
@@ -264,7 +267,7 @@ class Chain:
             if e.kind == "spring":
                 s = 0.5 * p["k"] * d ** 2
             elif e.kind == "damper":
-                s = 0.5 * p["k"] * d ** 2
+                s = 0.5 * np.where(d >= 0, p["k"], p["k_coast"]) * d ** 2
                 if p["phi_stop"] is not None:
                     ex = np.maximum(0, d - p["phi_stop"]) + np.minimum(0, d + p["phi_stop"])
                     s = s + 0.5 * p["k_stop"] * ex ** 2

@@ -302,16 +302,21 @@ else:
     print("results/upshift/study.csv not found - run run_upshift_study.py in the parent folder first")
 """),
 ("md", r"""
-- **Up to about 250 Nm** the full model follows the hand rule within 0.4°. The clutch limit governs.
-- **Without dog play** the full model stays *below* the hand rule at higher $T_c$. The crank has already lost
-  speed during the free flight, so the remaining speed difference sits left of the knee on the regime map (C):
-  impact limit, not clutch limit.
-- **With dog play** the second hit brings a full speed difference again (D), so the full model follows the
-  clutch limit until the bump stop catches it at about 5.2° (the full model has the stop on; the hand rule and
-  the partial model here show the travel the damper *would* need).
+The full model now has the anti-hopping clutch (coast side 15.4 Nm) and the asymmetric damper (77 / 37
+Nm/deg); the sweep runs around the real drive-side slip torque of 178 Nm.
 
-So the hand rule gives the **upper envelope as long as the clutch slips**, and the regime map tells you when
-it does. That is the level of understanding a hand calculation can deliver. The details (bounce, ripple,
+- **From about 200 Nm up** the full model is at or below the hand rule. The crank has already lost speed
+  during the free flight, so part of the event sits left of the knee on the regime map (C): impact limit, not
+  clutch limit.
+- **Below about 200 Nm** the full model sits 0.2–0.7° *above* the hand rule. With a weak clutch the slip
+  phase is no longer the worst moment. The peak comes from the **torque returning** at full load: 120 Nm
+  steady is already 1.6°, plus the overshoot of the 15 ms ramp and the engine's order ripple. That gives a
+  floor of about 2.2–2.5° that the slip-phase rule does not cover.
+- At the real value (178 Nm) both effects are close: **2.8–3.1° in the full model, 2.7° by hand, about 2° to
+  the stop.** No case in this range reaches the bump stop.
+
+So the hand rule gives the **slip-phase load**. The regime map tells you whether the slip phase happens at
+all, and the torque return (notebook 1's ramp DLF) sets a floor below it. That is the level of understanding a hand calculation can deliver. The details (bounce, ripple,
 crank flexibility) are what the full model is for.
 
 ## G — The hand-calculation recipe

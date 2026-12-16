@@ -33,7 +33,7 @@ GAP_REF = inputs.PRIMARY_RATIO * inputs.GEARBOX["ratios"][inputs.GEARBOX["ref_ge
 STOP = np.degrees(inputs.PRIMARY_DAMPER["phi_stop"])
 MEAS_T, MEAS_SLIP = 700.0, 3000.0
 
-TCAP = [200.0, 250.0, 290.0, 350.0, 450.0, 1e4]          # 1e4 = clutch never slips
+TCAP = [120.0, 150.0, 177.6, 220.0, 260.0, 1e4]         # 1e4 = clutch never slips; 177.6 = 370 Nm at the clutch
 GAPS = [0.0, 5.0, 10.0, 15.0]                            # dog free play to each flank, deg at the output shaft
 CUTS = [0.033, 0.040, 0.050, 0.060, 0.071]               # ignition-cut duration (measured range)
 RPMS = [12000.0, 14000.0, 16000.0, 18000.0, 20000.0]
@@ -72,7 +72,8 @@ def build():
 def overrides(c):
     sh = inputs.SHIFT
     t0 = sh["t0"]
-    o = [f"{CL}.TCap={c['TCap']}", f"{GB}.gap={np.radians(c['gap']) / GAP_REF}",
+    tcc = c.get("TCc", inputs.CLUTCH["T_cap_coast"] if c["TCap"] < 1e3 else 1e4)
+    o = [f"{CL}.TCap={c['TCap']}", f"{CL}.TCapCoast={tcc}", f"{GB}.gap={np.radians(c['gap']) / GAP_REF}",
          f"man.tT[5]={t0 + c['cut']}", f"man.tT[6]={t0 + c['cut'] + sh['dt_on']}",
          f"man.vW[1]={c['rpm']}", f"man.vW[2]={c['rpm']}", f"w0={c['rpm'] * np.pi / 30}"]
     return ",".join(o)
@@ -144,8 +145,9 @@ def save(done):
 # ------------------------------------------------------------------------------------------- figures
 def fig_timeseries(path):
     base = dict(set="X", TCap=inputs.CLUTCH["T_cap"], gap=10.0, cut=inputs.SHIFT["t_cut"], rpm=16000.0)
-    runs = [("clutch slips at 290 Nm", base), ("clutch never slips", dict(base, TCap=1e4)),
-            ("no dog free play", dict(base, gap=0.0))]
+    runs = [(f"anti-hopping clutch {base['TCap']:.0f} / {inputs.CLUTCH['T_cap_coast']:.1f} Nm", base),
+            (f"no anti-hopping ({base['TCap']:.0f} Nm both ways)", dict(base, TCc=base["TCap"])),
+            ("clutch never slips", dict(base, TCap=1e4))]
     data = [(lab, run_case(c, keep=True)[1]) for lab, c in runs]
     fig, ax = plt.subplots(4, 1, figsize=(10, 11), sharex=True)
     cols = ["#1f77b4", "#d62728", "#2ca02c"]
@@ -171,7 +173,7 @@ def fig_timeseries(path):
     m = (d0["t"] > -10) & (d0["t"] < 150)
     ax2 = ax[0].twinx()
     ax2.plot(d0["t"][m], d0["rpm_c"][m], color="0.6", lw=0.6)
-    ax2.set_ylabel("crank speed [rpm] (grey, slip 290 Nm)", color="0.5", fontsize=8)
+    ax2.set_ylabel("crank speed [rpm] (grey, anti-hopping case)", color="0.5", fontsize=8)
     fig.suptitle("Upshift 4th -> 5th at 16000 rpm, 40 ms ignition cut, dog free play +-10 deg", fontsize=11)
     plt.tight_layout()
     plt.savefig(path, dpi=120)

@@ -123,11 +123,13 @@ def diagram_model(dl, name, doc, damper_cls):
         desc = f'"{nm}: {dl.node_names[e]} - {dl.node_names[e + 1]}; {z}"'
         if e == ipd:
             decl.append(f"  Components.PrimaryDamper {els[e]}(redeclare Data.Dampers.{damper_cls} damper, "
-                        f"d={g(dl.c[e], 8)}, linear=not useNonlinear) {desc}\n    {place(x, y)};")
+                        f"d={g(dl.c[e], 8)}, kLin={g(dl.k[e], 10)}, linear=not useNonlinear) {desc}\n    {place(x, y)};")
         elif nm == inputs.CLUTCH["element"]:
             cl = inputs.CLUTCH
             decl.append(f"  Components.Clutch {els[e]}(k={g(dl.k[e], 10)}, d={g(dl.c[e], 8)}, TCap={g(cl['T_cap'], 6)}, "
-                        f"n={g(cl['n'], 4)}, wEps={g(cl['w_eps'], 4)}, slip=useClutchSlip) {desc}\n    {place(x, y)};")
+                        f"TCapCoast={g(cl.get('T_cap_coast', cl['T_cap']), 6)}, n={g(cl['n'], 4)}, wEps={g(cl['w_eps'], 4)}, "
+                        f"slip=useClutchSlip) {desc[:-1]}; {g(cl.get('T_cap_clutch', 0), 4)} / {g(cl.get('T_coast_clutch', 0), 4)} Nm at the clutch\"\n"
+                        f"    {place(x, y)};")
         elif nm == inputs.GEARBOX["element"]:
             gb = inputs.GEARBOX
             decl.append(f"  Components.Gearbox {els[e]}(k={g(dl.k[e], 10)}, d={g(dl.c[e], 8)}, "
@@ -189,7 +191,7 @@ model {name} "{doc}"
     "torque and speed programme" annotation (choicesAllMatching=true, Dialog(group="Manoeuvre"));
   parameter Boolean useNonlinear = true "false: lash, bump stop and friction off (modal assumption)"
     annotation (Dialog(group="Switches"));
-  parameter Boolean useClutchSlip = false "true: clutch slips at its TCap (upshift); false: linear disc package"
+  parameter Boolean useClutchSlip = true "true: clutch slips at TCap / TCapCoast; false: linear disc package"
     annotation (Dialog(group="Switches"));
   parameter SI.AngularVelocity w0 = man.vW[1]*pi/30 "initial speed of all inertias"
     annotation (Dialog(group="Initialisation"));
@@ -304,8 +306,9 @@ def example(m):
         mods.append(f"dyno(kp={m['kp']:g})")
     if not m["nonlinear"]:
         mods.append("useNonlinear=false")
-    if m.get("clutch"):
-        mods.append("useClutchSlip=true")
+    if not m.get("clutch"):
+        mods.append("useClutchSlip=false")
+    else:
         if m["clutch"]["T_cap"] != inputs.CLUTCH["T_cap"]:
             mods.append(f"{ident(inputs.CLUTCH['element'])}(TCap={g(m['clutch']['T_cap'], 6)})")
     if m.get("shift"):
@@ -355,7 +358,7 @@ def main():
     pd = inputs.PRIMARY_DAMPER
     write(os.path.join(data, "Dampers", "Baseline.mo"),
           damper_record(pd, "Baseline", f"Primary damper as of {DATE}: {pd['T_pts'][-1] / np.degrees(pd['phi_pts'][-1]):.4g} "
-                                        f"Nm/deg, bump stop +-{np.degrees(pd['phi_stop']):g} deg, friction {pd['T_fric']:g} Nm"))
+                                        f"Nm/deg drive, {pd['T_pts'][0] / np.degrees(pd['phi_pts'][0]):.4g} Nm/deg coast, bump stop +-{np.degrees(pd['phi_stop']):g} deg, friction {pd['T_fric']:g} Nm"))
     engine(dl)
     mans = inputs.manoeuvres()
     for m in mans:

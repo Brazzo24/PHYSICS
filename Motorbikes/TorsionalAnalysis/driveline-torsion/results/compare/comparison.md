@@ -4,42 +4,42 @@ Both runs use rtol = 1e-7 and output every 0.2 ms, on the reduced transient chai
 
 | manoeuvre | element | peak Python [Nm] | peak OM [Nm] | max abs diff [Nm] | RMS diff / RMS signal |
 |---|---|---:|---:|---:|---:|
-| TipIn | RotSD2 | 228.2 | 228.2 | 0.00 | 6.0e-06 |
-| TipIn | Primary_Damper | 230.9 | 230.9 | 0.00 | 1.2e-06 |
-| TipIn | Chain | 229.5 | 229.5 | 0.00 | 7.1e-07 |
-| TipIn | RWD1 | 235.4 | 235.4 | 0.00 | 8.4e-07 |
-| TipIn | Tyre_to_Ground | 211.1 | 211.1 | 0.00 | 6.1e-08 |
-| TipOut | RotSD2 | 167.8 | 167.8 | 0.00 | 9.0e-06 |
-| TipOut | Primary_Damper | 170.4 | 170.4 | 0.00 | 1.3e-06 |
-| TipOut | Chain | 150.8 | 150.8 | 0.00 | 6.4e-07 |
-| TipOut | RWD1 | 134.2 | 134.2 | 0.00 | 4.0e-07 |
-| TipOut | Tyre_to_Ground | 130.1 | 130.1 | 0.00 | 6.3e-08 |
-| Quickshift | RotSD2 | 417.8 | 417.8 | 0.01 | 7.9e-06 |
-| Quickshift | Primary_Damper | 379.8 | 379.8 | 0.00 | 1.4e-06 |
-| Quickshift | Chain | 371.3 | 371.3 | 0.00 | 7.2e-07 |
-| Quickshift | RWD1 | 379.2 | 379.2 | 0.00 | 1.0e-06 |
-| Quickshift | Tyre_to_Ground | 261.5 | 261.5 | 0.00 | 1.3e-07 |
-| TipInLinear | RotSD2 | 157.8 | 157.8 | 0.05 | 3.9e-05 |
-| TipInLinear | Primary_Damper | 160.2 | 160.2 | 0.00 | 7.8e-06 |
-| TipInLinear | Chain | 169.6 | 169.6 | 0.00 | 9.2e-06 |
-| TipInLinear | RWD1 | 172.4 | 172.4 | 0.00 | 9.7e-06 |
-| TipInLinear | Tyre_to_Ground | 206.2 | 206.2 | 0.00 | 5.8e-06 |
-| Upshift45 | RotSD2 | 457.3 | 457.3 | 0.02 | 8.6e-06 |
-| Upshift45 | Primary_Damper | 375.5 | 375.5 | 0.01 | 3.9e-06 |
-| Upshift45 | Chain | 613.3 | 613.3 | 0.01 | 5.2e-06 |
-| Upshift45 | RWD1 | 693.1 | 693.1 | 0.02 | 5.8e-06 |
-| Upshift45 | Tyre_to_Ground | 221.8 | 221.8 | 0.00 | 3.0e-07 |
+| TipIn | RotSD2 | 207.2 | 207.2 | 0.00 | 4.5e-06 |
+| TipIn | Primary_Damper | 197.0 | 197.0 | 0.00 | 1.3e-06 |
+| TipIn | Chain | 239.6 | 239.6 | 0.00 | 5.3e-07 |
+| TipIn | RWD1 | 260.0 | 260.0 | 0.00 | 4.6e-07 |
+| TipIn | Tyre_to_Ground | 203.6 | 203.6 | 0.00 | 5.8e-08 |
+| TipOut | RotSD2 | 168.5 | 168.5 | 0.00 | 5.1e-06 |
+| TipOut | Primary_Damper | 166.6 | 166.6 | 0.00 | 1.5e-06 |
+| TipOut | Chain | 149.9 | 149.9 | 0.00 | 6.1e-07 |
+| TipOut | RWD1 | 133.8 | 133.8 | 0.00 | 1.6e-07 |
+| TipOut | Tyre_to_Ground | 130.0 | 130.0 | 0.00 | 6.1e-08 |
+| Quickshift | RotSD2 | 328.7 | 328.7 | 0.02 | 1.4e-05 |
+| Quickshift | Primary_Damper | 251.8 | 251.8 | 0.01 | 5.3e-06 |
+| Quickshift | Chain | 254.5 | 254.5 | 0.00 | 1.5e-06 |
+| Quickshift | RWD1 | 270.7 | 270.7 | 0.00 | 1.2e-06 |
+| Quickshift | Tyre_to_Ground | 247.2 | 247.2 | 0.00 | 1.5e-07 |
+| TipInLinear | RotSD2 | 157.8 | 157.9 | 0.07 | 3.0e-05 |
+| TipInLinear | Primary_Damper | 160.2 | 160.2 | 0.00 | 6.5e-06 |
+| TipInLinear | Chain | 169.6 | 169.6 | 0.00 | 7.4e-06 |
+| TipInLinear | RWD1 | 172.4 | 172.4 | 0.00 | 7.7e-06 |
+| TipInLinear | Tyre_to_Ground | 206.2 | 206.2 | 0.00 | 4.3e-06 |
+| Upshift45 | RotSD2 | 342.7 | 342.7 | 0.03 | 2.3e-05 |
+| Upshift45 | Primary_Damper | 265.4 | 265.4 | 0.03 | 1.3e-05 |
+| Upshift45 | Chain | 449.4 | 449.4 | 0.04 | 1.5e-05 |
+| Upshift45 | RWD1 | 520.8 | 520.8 | 0.09 | 1.9e-05 |
+| Upshift45 | Tyre_to_Ground | 226.8 | 226.8 | 0.00 | 1.6e-06 |
 
 ## Run time
 
 | manoeuvre | Python Radau CPU [s] | OM simulation [s] | OM total incl. translate + compile [s] |
 |---|---:|---:|---:|
-| TipIn | 178.20 | 29.94 | 32.25 |
-| TipOut | 239.35 | 30.21 | 32.45 |
-| Quickshift | 238.64 | 37.95 | 40.29 |
-| RunUp | (not run) | 74.90 | 77.17 |
-| TipInLinear | 0.65 | 0.71 | 3.07 |
-| Upshift45 | 234.11 | 29.16 | 31.59 |
+| TipIn | 212.93 | 42.53 | 54.34 |
+| TipOut | 137.11 | 33.64 | 38.60 |
+| Quickshift | 354.64 | 79.40 | 83.24 |
+| RunUp | (not run) | 106.62 | 111.26 |
+| TipInLinear | 0.65 | 0.86 | 4.41 |
+| Upshift45 | 235.32 | 38.31 | 41.72 |
 
 ## Linear transient vs. modal analysis
 

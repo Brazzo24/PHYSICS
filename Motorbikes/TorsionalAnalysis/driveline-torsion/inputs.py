@@ -106,12 +106,14 @@ NONLINEAR = {
 #       dT_f/dt = (T_fric * ddelta - |ddelta| * T_f) / phi_presl    -> |T_f| <= T_fric (preload)
 #       (|ddelta| regularised as sqrt(ddelta^2 + w_eps^2) for the solvers)
 #   sK = 1 -> stage 1 rate = sheet value 1.11e3 Nm/rad.  Design variables: sK, T_fric.
-_k1 = 77.0 * 180.0 / np.pi                            # 77 Nm/deg = 4412 Nm/rad, linear (2026-12-09)
+_k1 = 77.0 * 180.0 / np.pi                            # drive side 77 Nm/deg = 4412 Nm/rad (2026-12-09)
+_k1_coast = 37.0 * 180.0 / np.pi                      # coast side 37 Nm/deg = 2120 Nm/rad (2026-12-15)
 _dt = 5.0                                             # deg: table end (= bump stop)
+_phi = np.deg2rad([-_dt, -_dt / 2, 0.0, _dt / 2, _dt])
 PRIMARY_DAMPER = dict(
     element="Primary_Damper",
-    phi_pts=np.deg2rad([-_dt, -_dt / 2, 0.0, _dt / 2, _dt]),   # rad (linear; replace by a measured curve)
-    T_pts=_k1 * np.deg2rad([-_dt, -_dt / 2, 0.0, _dt / 2, _dt]),
+    phi_pts=_phi,                                    # rad; asymmetric bilinear spring (2026-12-15):
+    T_pts=np.where(_phi >= 0, _k1 * _phi, _k1_coast * _phi),   # drive (+) 77 Nm/deg, coast (-) 37 Nm/deg
     sK=1.0,                                          # scale of the whole spring characteristic
     phi_stop=np.deg2rad(5.0),                        # bump stop +-5 deg (2026-12-09)
     k_stop=1.0e5,                                    # Nm/rad, bump stop stiffness                       # EST
@@ -166,14 +168,19 @@ def manoeuvres(ef=1.0, ripple=True):
     run-up 4000 -> 20000 rpm at full load."""
     Tm, Tc = ENGINE["T_max"], ENGINE["T_coast"]
     base = dict(ef=ef, t_end=2.0, dt_out=2e-4, kp=100.0, ripple=bool(ripple), nonlinear=True,
-                rpm_pts=[(0.0, 8000.0), (100.0, 8000.0)])
-    tipin = dict(base, name="TipIn", T_pts=[(0, 0), (0.2, Tc), (1.0, Tc), (1.02, Tm), (100, Tm)])
-    tipout = dict(base, name="TipOut", T_pts=[(0, 0), (0.2, Tm), (1.0, Tm), (1.02, Tc), (100, Tc)])
+                rpm_pts=[(0.0, 8000.0), (100.0, 8000.0)], clutch=dict(CLUTCH))
+    # closed throttle (tip-in / tip-out): engine-brake control keeps the drag just below the anti-hopping
+    # threshold (EST, 2026-12-15); with the ignition-cut drag of -25 Nm the slipper would slip continuously
+    # and the engine would run away from the wheel speed (see notebook 05).
+    Tcl = -0.9 * CLUTCH["T_cap_coast"]
+    tipin = dict(base, name="TipIn", T_pts=[(0, 0), (0.2, Tcl), (1.0, Tcl), (1.02, Tm), (100, Tm)])
+    tipout = dict(base, name="TipOut", t_end=1.4,
+                  T_pts=[(0, 0), (0.2, Tm), (1.0, Tm), (1.02, Tcl), (100, Tcl)])
     qs = dict(base, name="Quickshift", rpm_pts=[(0.0, 16000.0), (100.0, 16000.0)],     # 40 ms ignition cut
               T_pts=[(0, 0), (0.2, Tm), (1.0, Tm), (1.005, Tc), (1.045, Tc), (1.06, Tm), (100, Tm)])
     runup = dict(base, name="RunUp", t_end=4.4, rpm_pts=[(0.0, 4000.0), (0.4, 4000.0), (4.4, 20000.0), (100, 20000.0)],
                  T_pts=[(0, 0), (0.2, Tm), (100, Tm)])
-    lin = dict(tipin, name="TipInLinear", nonlinear=False, ripple=False)
+    lin = dict(tipin, name="TipInLinear", nonlinear=False, ripple=False, clutch=None)
     return [tipin, tipout, qs, runup, lin, upshift(ef=ef, ripple=ripple)]
 
 
@@ -209,7 +216,10 @@ GEARBOX = dict(
 )
 CLUTCH = dict(
     element="Disc_Package",                # Clutch_PD (basket) -> ClutchPackage; slips at T_cap
-    T_cap=290.0,                           # slip torque [Nm at crank]: 700 Nm output-shaft peak x 0.418 (5th)  # EST
+    T_cap_clutch=370.0,                    # Nm AT THE CLUTCH, drive-side capacity (data 2026-12-15)
+    T_cap=370.0 * PRIMARY_RATIO,           # = 177.6 Nm crank-referred, drive side
+    T_coast_clutch=32.0,                   # Nm AT THE CLUTCH, anti-hopping threshold (data 2026-12-15)
+    T_cap_coast=32.0 * PRIMARY_RATIO,      # = 15.4 Nm crank-referred, coast side (slipper opens)
     n=4.0,                                 # sharpness of the stick -> slip transition (1 = Dahl)
     w_eps=0.01,                            # rad/s, regularisation of |slip rate|
 )

@@ -43,16 +43,16 @@ The chain runs in three framed rows, all values referred to crank speed:
 | inertias | `Inertia` | `J` | `J`, `dAbs` |
 | stiff sections, chain, tyre | `SpringDamper` | `k` | `k`, `d` |
 | RWD1 | `LashElement` (red) | `k` | `k`, `d`, `lash`, `phiStop`, `kStop` |
-| Disc_Package | `Clutch` | `TCap` | `k`, `d`, slip torque `TCap`, `slip` (set by the model switch `useClutchSlip`) |
+| Disc_Package | `Clutch` | `TCap / -TCapCoast` | `k`, `d`, drive-side slip torque `TCap` (178 Nm = 370 Nm at the clutch), coast-side `TCapCoast` (15.4 Nm = 32 Nm anti-hopping threshold), `slip` (model switch `useClutchSlip`) |
 | RotSD3 | `Gearbox` | `q` | `k`, `d`, ratios `qOld`/`qNew`, upshift timing `tDis`, `dtDis`, `tEng`, dog free play `gap` |
-| Primary_Damper | `PrimaryDamper` (red) | `Tfric` | record `damper` (spring table, `sK`, bump stop, friction disc; dropdown of all damper laws), `d` |
+| Primary_Damper (asymmetric table: 77 Nm/deg drive, 37 Nm/deg coast; `kLin` = drive rate for linear runs) | `PrimaryDamper` (red) | `Tfric` | record `damper` (spring table, `sK`, bump stop, friction disc; dropdown of all damper laws), `d` |
 | engine | `Engine` | `ef` | record `data` (cylinders, orders, excitation file; dropdown), `ef`, `useRipple` |
 | dyno | `Dyno` | `kp` | `kp`, `Jsum` |
 
 Top-level parameters of the model:
 * `man`: the manoeuvre, picked from a dropdown;
 * `useNonlinear`: false switches off lash, bump stop and friction;
-* `useClutchSlip`: true lets the clutch slip at `TCap` (set in `Examples.Upshift45`; false elsewhere, which is the old linear disc package);
+* `useClutchSlip`: true (default since 2026-12-15) lets the clutch slip at `TCap` / `TCapCoast`; false gives the linear disc package (used in `TipInLinear`);
 * `w0`: the initial speed of all inertias.
 
 The engine applies one torque per cylinder to its crank pin and reads the crank angle at CrankPin1. A blue signal line carries the mean torque to the dyno for the feed-forward.

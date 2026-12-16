@@ -157,10 +157,15 @@ class Simulator:
                 kb, cb = k, c
         return ta, tb, (ea * k, ea * c, kb, cb, eb)
 
+    def clutch_cap(self, Tc):
+        """Slip torque: drive side T_cap, coast side T_cap_coast (anti-hopping ramp opens the clutch)."""
+        p = self.cl
+        return p["T_cap"] if Tc >= 0 else p.get("T_cap_coast", p["T_cap"])
+
     def clutch_rate(self, dd, Tc):
         p = self.cl
         s = np.sqrt(dd**2 + p["w_eps"]**2)
-        x = Tc / p["T_cap"]
+        x = Tc / self.clutch_cap(Tc)
         f = np.sign(x) * abs(x)**p["n"]
         return self.dl.k[self.ec] * (dd - s * f)
 
@@ -226,9 +231,10 @@ class Simulator:
             kt[e] = 0.0
             Jm[n:2 * n, i] = -B[e] / dl.J
             sa = np.sqrt(dd[e]**2 + p["w_eps"]**2)
-            x = Tc / p["T_cap"]
+            cap = self.clutch_cap(Tc)
+            x = Tc / cap
             f = np.sign(x) * abs(x)**p["n"]
-            fp = p["n"] * abs(x)**(p["n"] - 1) / p["T_cap"]
+            fp = p["n"] * abs(x)**(p["n"] - 1) / cap
             Jm[i, n:2 * n] = dl.k[e] * (1.0 - dd[e] / sa * f) * B[e]
             Jm[i, i] = -dl.k[e] * sa * fp
             ct[e] = dl.c[e] * (1.0 - dd[e] / sa * f)         # d tau / d ddelta

@@ -13,6 +13,8 @@ The project has these parts:
 
 **Explanation notebooks (2026-12-15):** `notebooks/` builds a feel for clutch slip, primary damper (spring + friction disc) and dog engagement with 2–4-inertia partial models and hand calculations checked against simulation, ending in a hand-calculation recipe for the upshift. **See `notebooks/README.md`.**
 
+**Anti-hopping clutch and asymmetric damper (2026-12-15):** clutch 370 / 32 Nm at the clutch (178 / 15.4 Nm crank-referred), damper 77 / 37 Nm/deg (drive / coast), clutch slip on in all nonlinear manoeuvres. Upshift damper peak 2.4–3.1°; model output-shaft torque matches the measured 700 Nm. See `UPSHIFT.md` (top) and `notebooks/05_*`.
+
 **Upshift model (2026-12-14):** `Upshift45` adds the real 4th -> 5th ratio change (dog out, free flight, dog in with free play) and clutch slip (`CLUTCH`, `GEARBOX`, `SHIFT` in `inputs.py`, primary ratio 0.48, gears 0.80 / 0.87). In an upshift the slipping clutch limits the primary damper torque to about TCap + 60…110 Nm; the clutch slip torque, not the cut duration, is the main parameter. **See `UPSHIFT.md`.**
 
 **Baseline as of 2026-12-09:**

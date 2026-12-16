@@ -139,18 +139,21 @@ package Components "Chain building blocks with icons (same laws as drivetorsion/
   end PrimaryDamper;
 
 
-  model Clutch "Clutch disc package: stiffness k while stuck, slips at TCap (smoothed elasto-plastic law)"
+  model Clutch "Clutch disc package: stiffness k while stuck, slips at TCap (drive) / TCapCoast (anti-hopping)"
     extends PartialTwoFlanges;
     parameter SI.RotationalSpringConstant k "disc package stiffness while stuck";
     parameter SI.RotationalDampingConstant d "viscous damping";
-    parameter SI.Torque TCap = 290 "slip torque (crank-referred)";
+    parameter SI.Torque TCap = 178 "slip torque, drive side (crank-referred)";
+    parameter SI.Torque TCapCoast = TCap "slip torque, coast side (crank-referred; anti-hopping threshold)";
     parameter Real n = 4 "sharpness of the stick-slip transition (1 = Dahl)";
     parameter SI.AngularVelocity wEps = 0.01 "regularisation of |slip rate|";
     parameter Boolean slip = false "false: plain linear spring-damper k (no slip)";
     SI.Torque Tc(start=0, fixed=true) "elastic / friction torque of the disc package";
+    SI.Torque Tmax "current slip torque (drive or coast side)";
   equation
+    Tmax = noEvent(if Tc >= 0 then TCap else TCapCoast);
     if slip then
-      der(Tc) = k*(ddelta - sqrt(ddelta^2 + wEps^2)*sign(Tc)*abs(Tc/TCap)^n);
+      der(Tc) = k*(ddelta - sqrt(ddelta^2 + wEps^2)*sign(Tc)*abs(Tc/Tmax)^n);
     else
       der(Tc) = k*ddelta;
     end if;
@@ -164,7 +167,7 @@ package Components "Chain building blocks with icons (same laws as drivetorsion/
             fillPattern=FillPattern.Solid),
           Line(points={{-10,-60},{10,-60}}, color={238,46,47}, arrow={Arrow.None,Arrow.Filled}),
           Text(extent={{-150,105},{150,65}}, textString="%name", textColor={0,0,255}),
-          Text(extent={{-150,-65},{150,-105}}, textString="TCap=%TCap")}));
+          Text(extent={{-150,-65},{150,-105}}, textString="%TCap / -%TCapCoast")}));
   end Clutch;
 
   model Gearbox "Gear stage with dog engagement; optional upshift: old dog out, free flight, new dog in"

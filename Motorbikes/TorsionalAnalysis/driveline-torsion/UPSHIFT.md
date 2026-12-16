@@ -1,4 +1,46 @@
-# Upshift with clutch slip and gear change (2026-12-14)
+# Upshift with clutch slip and gear change
+
+## Update 2026-12-15: anti-hopping clutch and asymmetric damper
+
+**New data**
+* **Clutch:** 370 Nm drive-side capacity at the clutch; the anti-hopping (slipper) ramp opens from 32 Nm negative torque at the clutch. Crank-referred (× 0.48): **177.6 Nm drive, 15.4 Nm coast**.
+* **Primary damper:** **77 Nm/deg drive, 37 Nm/deg coast**. Friction disc 30 Nm and bump stop ±5° are unchanged.
+
+**Model changes**
+* `Clutch` has `TCapCoast`; clutch slip is now on in all nonlinear manoeuvres (`useClutchSlip = true`).
+* The damper table is bilinear. Modal analysis and linear runs keep the drive rate.
+* Tip-in and tip-out use a closed-throttle drag of −13.8 Nm, just below the slipper threshold (EST: engine-brake control). The ignition-cut drag stays at −25 Nm.
+* With −25 Nm closed-throttle drag the slipper would slip continuously, and the crank would fall away from the wheel speed by about 640 rpm per 0.1 s.
+* Python and OpenModelica agree within 0.09 Nm on all six manoeuvres.
+
+**Coast-side damper mode**
+* 129 Hz with the coast rate, against 170 Hz with the drive rate. Order 2 crosses it at 3900 rpm.
+* Under steady drive the damper sits on the drive side, so this matters only around torque reversals.
+
+**Results** (`results/upshift/`, summary.md; old results in `results/_superseded_2026-12-14/`)
+
+| | damper drive peak | damper coast peak | comment |
+|---|---|---|---|
+| Upshift 4→5, 178 / 15.4 Nm, all dog plays 0–15°, cuts 33–71 ms, 12,000–20,000 rpm | **2.4–3.1°** | −0.4 to −1.0° | ≥ 1.9° to the stop; cut duration hardly matters (2.8–3.1°) |
+| Same, clutch that never slips | 4.3–5.5° | down to −5.2° | both stops reached: the slip is what protects the damper |
+| Tip-in 8000 rpm | 2.17° (was 2.63°) | −0.5° | the clutch slips briefly (+376 rpm) at 178 Nm |
+| Tip-out | 1.76° | −0.5° | slipper opens briefly (−326 rpm) |
+| Quickshift (cut only) | 2.77° (was 4.48°) | −1.24° | |
+| Run-up, full load | 2.10° | — | clutch torque touches 178 Nm at the ripple peaks (4000–4500 and 10,500–16,750 rpm): micro-slip of tens of rpm |
+
+**Checks against the measurements**
+* **Output-shaft torque:** with the real slip torque the model gives **500–740 Nm (2 ms mean)** on the output shaft, matching the measured 700 Nm without any tuning. Unfiltered dog-impact peaks are 850–1750 Nm.
+* **Slip:** +460 to +1800 rpm while the dog engages, and down to −960 rpm when the cut lasts beyond the synchronisation (the slipper lets the crank fall below the input shaft). The 3000 rpm you measured is still larger than a 4th→5th shift gives.
+
+**Interpretation**
+* The drive-side slip torque of 178 Nm keeps the upshift damper peak near 3°. That is the notebook 4 hand rule (2.7°), plus a little from the torque return with ripple.
+* The soft coast side is safe because the slipper caps all coast torque at 15.4 Nm. Without it, a dog rebounding onto its coast flank drives the damper to −4° (notebook 5, partial model). In the full model at the base condition, both variants give almost the same result, because the coast flank is not hit hard there.
+* The clutch's drive-side margin is thin: at full load the clutch torque reaches its capacity at the ripple peaks. Whether it really micro-slips depends on the clutch torque ripple, which rests on estimated damping.
+* **New open input: the real engine drag** with closed throttle and with ignition cut. Once a slipper is in the model, it decides whether the engine runs away from the wheel.
+
+---
+
+## Original study (2026-12-14, clutch 290 Nm symmetric, damper symmetric)
 
 The old `Quickshift` manoeuvre is an ignition cut on a rigid chain. `Upshift45` replaces it with the real sequence.
 

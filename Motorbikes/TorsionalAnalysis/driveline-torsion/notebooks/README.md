@@ -13,8 +13,9 @@ with energy, torque and inertia work, and when does it go wrong?*
 | 2 | `02_primary_damper_spring_and_friction.ipynb` | hysteresis loop and $4T_f\varphi_a$ per cycle; step twist $2(T_{qs}-T_f)/k$; Coulomb decay and sticking; lock-up threshold and loss of isolation at high rpm; amplitude-dependent equivalent damping |
 | 3 | `03_clutch_slip_torque_limiter.ipynb` | slip torque = $T_c$; sync time $J_{red}\Delta\omega/T_c$; heat $\tfrac12 J_{red}\Delta\omega^2$ (independent of $T_c$); engine torque during slip; when a stuck clutch breaks loose; dog impact with and without slip |
 | 4 | `04_upshift_partial_model_and_hand_recipe.ipynb` | the upshift in a four-inertia model; **hand rule for the damper twist during slip**; regime map (clutch limit vs. impact limit); the second hit through the dog free play; energy account; comparison with the full model; **the hand-calculation recipe** |
+| 5 | `05_asymmetric_damper_and_anti_hopping_clutch.ipynb` | two-rate damper (77 / 37 Nm/deg): harmonic-mean frequency, swing leaning to the soft side by √(k_d/k_c); load steps per side; anti-hopping clutch (178 / 15.4 Nm crank-referred): coast torque cap, engine falling away when drag > threshold; the upshift with both — slipper protects the soft coast side |
 
-Read them in order; each takes 25–45 minutes. Each ends with take-aways and exercises.
+Read them in order; each takes 25–45 minutes. Notebook 5 adds the anti-hopping clutch and the asymmetric damper (data of 2026-12-15). Each ends with take-aways and exercises.
 
 ## The key results
 
@@ -29,6 +30,8 @@ Read them in order; each takes 25–45 minutes. Each ends with take-aways and ex
 | clutch slip | $T = T_c$; $t_s = J_{red}\Delta\omega/T_c$; $Q = \tfrac12 J_{red}\Delta\omega^2 \cdot T_c/(T_c - T_e)$ | nb 3 A, B |
 | **damper twist in an upshift** | $\delta \approx (T_{qs}-T_f)(1+e^{-\pi\zeta/\sqrt{1-\zeta^2}})/k$, $T_{qs} \approx 0.93\,T_c$, ζ of the 343 Hz *slip* mode | nb 4 B (±0.4°) |
 | speed gained in dog free play | $T_e s = \tfrac12 J\Delta\omega^2$ | nb 4 D |
+| two-rate spring | $f_{bi} = 2f_df_c/(f_d+f_c)$, $a_c/a_d = \sqrt{k_d/k_c}$ | nb 5 A |
+| slipper in coast | coast torque ≤ $T_{cc}$; engine falls away at $(|T_{drag}|-T_{cc})/J_C$ | nb 5 C |
 
 ## Files
 

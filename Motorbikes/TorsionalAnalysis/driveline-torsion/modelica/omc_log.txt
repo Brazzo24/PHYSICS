@@ -15,29 +15,29 @@ record SimulationResult
 LOG_SUCCESS       | info    | The initialization finished successfully without homotopy method.
 LOG_SUCCESS       | info    | The simulation finished successfully.
 ",
-    timeFrontend = 0.030153224000000003,
-    timeBackend = 0.37360175,
-    timeSimCode = 0.042748314,
-    timeTemplates = 0.037133271,
-    timeCompile = 1.827818815,
-    timeSimulation = 29.936016933,
-    timeTotal = 32.248143581
+    timeFrontend = 0.041455457,
+    timeBackend = 0.798256563,
+    timeSimCode = 0.04214048,
+    timeTemplates = 0.0631058779999999,
+    timeCompile = 10.853814355,
+    timeSimulation = 42.531486364,
+    timeTotal = 54.336956943
 end SimulationResult;
 ""
 record SimulationResult
     resultFile = "/home/claude/driveline-torsion/modelica/DrivelineTorsion.Examples.TipOut_res.csv",
-    simulationOptions = "startTime = 0.0, stopTime = 2.0, numberOfIntervals = 10000, tolerance = 1e-7, method = 'dassl', fileNamePrefix = 'DrivelineTorsion.Examples.TipOut', options = '', outputFormat = 'csv', variableFilter = 'time|engine\\\\.Teng|[A-Za-z0-9_]+\\\\.(tau|delta|Tf|Tc|w|tauOld|tauNew)', cflags = '', simflags = ''",
+    simulationOptions = "startTime = 0.0, stopTime = 1.4, numberOfIntervals = 7000, tolerance = 1e-7, method = 'dassl', fileNamePrefix = 'DrivelineTorsion.Examples.TipOut', options = '', outputFormat = 'csv', variableFilter = 'time|engine\\\\.Teng|[A-Za-z0-9_]+\\\\.(tau|delta|Tf|Tc|w|tauOld|tauNew)', cflags = '', simflags = ''",
     messages = "LOG_STDOUT        | info    | ... loading \"excitation\" from \"/home/claude/driveline-torsion/modelica/DrivelineTorsion/Resources/Data/excitation_V4_firingA.txt\"
 LOG_SUCCESS       | info    | The initialization finished successfully without homotopy method.
 LOG_SUCCESS       | info    | The simulation finished successfully.
 ",
-    timeFrontend = 0.028410313000000003,
-    timeBackend = 0.34991615400000003,
-    timeSimCode = 0.027869261000000003,
-    timeTemplates = 0.031861732000000004,
-    timeCompile = 1.79362406,
-    timeSimulation = 30.214427965,
-    timeTotal = 32.44618262
+    timeFrontend = 0.03438484,
+    timeBackend = 0.47766332300000003,
+    timeSimCode = 0.044298134,
+    timeTemplates = 0.04956245199999998,
+    timeCompile = 4.355723747,
+    timeSimulation = 33.639838015,
+    timeTotal = 38.601689166
 end SimulationResult;
 ""
 record SimulationResult
@@ -47,13 +47,13 @@ record SimulationResult
 LOG_SUCCESS       | info    | The initialization finished successfully without homotopy method.
 LOG_SUCCESS       | info    | The simulation finished successfully.
 ",
-    timeFrontend = 0.024583696000000002,
-    timeBackend = 0.371215294,
-    timeSimCode = 0.038301151000000005,
-    timeTemplates = 0.034804738,
-    timeCompile = 1.868854787,
-    timeSimulation = 37.94939732,
-    timeTotal = 40.287231614
+    timeFrontend = 0.02513129,
+    timeBackend = 0.381911074,
+    timeSimCode = 0.046005642000000006,
+    timeTemplates = 0.046047017,
+    timeCompile = 3.340591532,
+    timeSimulation = 79.397466986,
+    timeTotal = 83.237229916
 end SimulationResult;
 ""
 record SimulationResult
@@ -63,13 +63,13 @@ record SimulationResult
 LOG_SUCCESS       | info    | The initialization finished successfully without homotopy method.
 LOG_SUCCESS       | info    | The simulation finished successfully.
 ",
-    timeFrontend = 0.02416277,
-    timeBackend = 0.32608957800000005,
-    timeSimCode = 0.038626078,
-    timeTemplates = 0.023131866,
-    timeCompile = 1.851980813,
-    timeSimulation = 74.903178152,
-    timeTotal = 77.167262562
+    timeFrontend = 0.028297029,
+    timeBackend = 0.40682558100000005,
+    timeSimCode = 0.031617866,
+    timeTemplates = 0.049789445,
+    timeCompile = 4.115260773,
+    timeSimulation = 106.623737747,
+    timeTotal = 111.255617728
 end SimulationResult;
 ""
 record SimulationResult
@@ -79,13 +79,13 @@ record SimulationResult
 LOG_SUCCESS       | info    | The initialization finished successfully without homotopy method.
 LOG_SUCCESS       | info    | The simulation finished successfully.
 ",
-    timeFrontend = 0.032854994000000005,
-    timeBackend = 0.397239353,
-    timeSimCode = 0.029920835000000003,
-    timeTemplates = 0.032034035,
-    timeCompile = 1.868558915,
-    timeSimulation = 0.713782981,
-    timeTotal = 3.074466758
+    timeFrontend = 0.032860777,
+    timeBackend = 0.46686400699999997,
+    timeSimCode = 0.041524266000000004,
+    timeTemplates = 0.039074277000000004,
+    timeCompile = 2.966984152,
+    timeSimulation = 0.86460866,
+    timeTotal = 4.412006531
 end SimulationResult;
 ""
 record SimulationResult
@@ -95,12 +95,12 @@ record SimulationResult
 LOG_SUCCESS       | info    | The initialization finished successfully without homotopy method.
 LOG_SUCCESS       | info    | The simulation finished successfully.
 ",
-    timeFrontend = 0.036713922,
-    timeBackend = 0.42597209700000005,
-    timeSimCode = 0.042899044000000004,
-    timeTemplates = 0.033787164,
-    timeCompile = 1.893900231,
-    timeSimulation = 29.160891021,
-    timeTotal = 31.594255377
+    timeFrontend = 0.025300558,
+    timeBackend = 0.388702322,
+    timeSimCode = 0.032575131,
+    timeTemplates = 0.037919278,
+    timeCompile = 2.930151649,
+    timeSimulation = 38.309851636,
+    timeTotal = 41.724588665
 end SimulationResult;
 ""
