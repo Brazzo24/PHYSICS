@@ -37,8 +37,10 @@ J_E, J_B, J_I = v["J_E"], v["J_B"], v["J_I"]
 J_C = J_E + J_B
 k, Tf, c_pd = v["k_PD"], v["T_fric"], v["c_PD"]
 k_dog, q = v["k_dog"], v["q_step"]
+TC0 = v["T_cap"]                                      # real drive-side slip torque, 178 Nm crank-referred
 RPM = dl.RPM
-STOP = np.degrees(v["phi_stop"])
+N = v["n_PD"]                                         # damper speed / crank speed
+STOP = np.degrees(v["phi_stop"]) * N                  # bump stop AT THE DAMPER (5 deg); twists below are at the damper
 R_OUT = v["primary_ratio"] * v["ratios"][4]          # crank -> output shaft speed in 4th
 GAP_REF = 1 / R_OUT                                  # 1 deg at the output shaft = GAP_REF deg at the crank
 
@@ -67,10 +69,11 @@ print(f"J_E {J_E*1e4:.1f}, J_B {J_B*1e4:.1f}, J_I {J_I*1e4:.1f} kg cm²;  speed 
 ## A — One upshift, step by step
 
 Start at the moment the 4th-gear dog is out: ignition cut (engine drag −25 Nm), everything at 16,000 rpm. The
-5th-gear dog has no free play here, so it bites at once. Clutch slip torque 250 Nm, torque back at 60 ms.
+5th-gear dog has no free play here, so it bites at once. Clutch slip torque 178 Nm (the real value), torque
+back at 60 ms. Damper twist is shown **at the damper** (crank-referred twist × 0.48), against the ±5° stop.
 """),
 ("code", r"""
-r = upshift(250.0)
+r = upshift(TC0)
 t = r.t * 1e3
 fig, ax = plt.subplots(3, 1, figsize=(10, 9), sharex=True)
 for n, ls in [("engine", "-"), ("basket", "--"), ("input", ":")]:
@@ -80,22 +83,23 @@ ax[0].set_ylabel("speed [rpm]"); ax[0].legend(ncol=4, fontsize=8)
 ax[1].plot(t, r.tau("clutch"), label="clutch"); ax[1].plot(t, r.tau("PD"), label="primary damper")
 ax[1].plot(t, r.tau("dog"), label="dog", lw=0.7, alpha=0.7)
 ax[1].set_ylabel("torque [Nm, crank-referred]"); ax[1].legend(fontsize=8); ax[1].set_ylim(-400, 1100)
-ax[2].plot(t, r.deg("PD")); ax[2].axhline(STOP, color="r", ls="--", lw=0.8, label="bump stop")
-ax[2].set_ylabel("damper twist [deg]"); ax[2].set_xlabel("time [ms]"); ax[2].legend(fontsize=8)
+ax[2].plot(t, r.deg("PD") * N); ax[2].axhline(STOP, color="r", ls="--", lw=0.8, label="bump stop")
+ax[2].set_ylabel("damper twist at the damper [deg]"); ax[2].set_xlabel("time [ms]"); ax[2].legend(fontsize=8)
 for a in ax:
-    a.axvspan(0, J_C * (16000*(1-1/q)/RPM) / 250 * 1e3, color="C1", alpha=0.08)
-plt.suptitle("Upshift 4th→5th, T_c = 250 Nm (shaded: slip phase from the hand formula)"); plt.tight_layout(); plt.show()
+    a.axvspan(0, J_C * (16000*(1-1/q)/RPM) / TC0 * 1e3, color="C1", alpha=0.08)
+plt.suptitle(f"Upshift 4th→5th, T_c = {TC0:.0f} Nm (shaded: slip phase from the hand formula)"); plt.tight_layout(); plt.show()
 """),
 ("md", r"""
 Reading the plot from the top:
 
 1. **Dog bites.** The input shaft is forced to the new speed within a fraction of a millisecond (dog peak ~1000
    Nm, notebook 3). The clutch starts to slip at once.
-2. **Slip phase (shaded, 7.8 ms).** The clutch pulls the basket down with exactly 250 Nm. The basket in turn
+2. **Slip phase (shaded, 10.9 ms).** The clutch pulls the basket down with exactly 178 Nm. The basket in turn
    pulls the engine side down **through the primary damper**: the damper carries the deceleration torque of
    the engine side, in the *drive* direction, although the ignition is off.
-3. **Sync.** Engine side and input shaft meet at the new speed, the clutch sticks, and the crank side rings on
-   the dog stiffness.
+3. **Sync.** Engine side and input shaft meet at the new speed and the clutch sticks. The engine side, still
+   swinging on the soft damper, runs back through it to about −4°: a slow (~80 Hz) ringing of the crank side
+   on the damper and the dog stiffness.
 4. **Torque returns** (60 ms) and loads the damper the ordinary way (notebook 1, rule 1).
 
 The damper peak occurs in the slip phase. Section B computes it by hand.
@@ -114,8 +118,8 @@ engine drags with $T_e$):
 
 $$ T_{qs} = \frac{T_c\,J_E + T_e\,J_B}{J_E+J_B} \approx 0.93\,T_c . $$
 
-**Dynamics.** The clutch torque appears as a step, and the slip lasts $t_s = J_C\,\Delta\omega/T_c$, much
-longer than half a period. So it is a step response (notebook 1, DLF up to 2), reduced by the viscous
+**Dynamics.** The clutch torque appears as a step, and the slip lasts $t_s = J_C\,\Delta\omega/T_c$, longer
+than half a period. So it is a step response (notebook 1, DLF up to 2), reduced by the viscous
 overshoot $e^{-\pi\zeta/\sqrt{1-\zeta^2}}$ and by the friction disc (notebook 2, subtract $T_f$):
 
 $$ \boxed{\;\delta_{max} \approx \frac{(T_{qs} - T_f)\,\bigl(1 + e^{-\pi\zeta/\sqrt{1-\zeta^2}}\bigr)}{k}\;} $$
@@ -132,25 +136,33 @@ print(f"slip mode {1/Tn:.0f} Hz (T_n = {Tn*1e3:.2f} ms), zeta {zeta:.2f}, oversh
 
 def hand_twist(Tc, Te=-25.0):
     Tqs = (Tc * J_E + Te * J_B) / J_C
-    return np.degrees(max(0.0, Tqs - Tf) * (1 + ov) / k)
+    return np.degrees(max(0.0, Tqs - Tf) * (1 + ov) / k) * N      # at the damper
 
-TCS = [150.0, 200.0, 250.0, 290.0, 350.0, 450.0]
+TCS = [80.0, 100.0, 130.0, 150.0, 177.6, 220.0]
 res = {}
 for dw_rpm in [1290.0, 3000.0]:
-    res[dw_rpm] = [upshift(Tc, dw_rpm=dw_rpm, t_end=0.05).deg("PD").max() for Tc in TCS]
+    res[dw_rpm] = [(upshift(Tc, dw_rpm=dw_rpm, t_end=0.05).deg("PD") * N).max() for Tc in TCS]
 plt.plot(TCS, [hand_twist(Tc) for Tc in TCS], "k-", label="hand rule")
 for dw_rpm, mk in [(1290.0, "o"), (3000.0, "s")]:
     plt.plot(TCS, res[dw_rpm], mk, label=f"simulation, {dw_rpm:.0f} rpm speed step")
 plt.axhline(STOP, color="r", ls="--", lw=0.8, label="bump stop ±5°")
-plt.xlabel("clutch slip torque T_c [Nm, crank-referred]"); plt.ylabel("peak damper twist [deg]")
+plt.xlabel("clutch slip torque T_c [Nm, crank-referred]"); plt.ylabel("peak damper twist at the damper [deg]")
 plt.legend(); plt.title("Damper twist during clutch slip"); plt.show()
 for Tc, a, b in zip(TCS, res[1290.0], res[3000.0]):
     print(f"T_c {Tc:4.0f} Nm   hand {hand_twist(Tc):.2f}°   sim {a:.2f}° (1290 rpm)  {b:.2f}° (3000 rpm)")
 """),
 ("md", r"""
-The hand rule hits the simulation within a few tenths of a degree, and the speed step really does not matter.
-**This is the formula behind "the clutch is a torque limiter for the damper".** To keep the 5° stop with
-some margin, read off the curve: $T_c$ (crank-referred) should stay below about 300 Nm with this damper.
+The speed step really does not matter. **This is the formula behind "the clutch is a torque limiter for the
+damper".** With the real, soft damper, however, the hand rule is an **upper bound**: the simulation stays
+20–25 % below it.
+
+Why: the rule assumes the clutch pulls with a constant $T_c$ for at least half a period of the slip mode,
+here 3 ms. In that time the input shaft, bouncing on the dog (no free play in this run), swings back up to the
+basket's speed, and the clutch briefly stops slipping. That chops the pulse. A stiffer damper, with a shorter
+period, peaks before the bounce, and the rule is then close.
+
+To keep the 5° stop, read off the curve: $T_c$ should stay below about 145 Nm by the hand rule, or about
+185 Nm by the simulation. **The real clutch (178 Nm) sits right at the limit of this damper.**
 
 Inverted, it gives the **minimum damper rate for a known clutch** (the twist must stay below $\varphi_{stop}$
 with a margin $m$):
@@ -170,8 +182,8 @@ flight. The map below shows both regimes.
 ("code", r"""
 DWS = [100.0, 200.0, 300.0, 450.0, 600.0, 900.0, 1290.0, 2000.0]
 fig, ax = plt.subplots(figsize=(9, 5))
-for Tc, col in [(200.0, "C0"), (250.0, "C1"), (350.0, "C2"), (1e5, "k")]:
-    tw = [upshift(Tc, dw_rpm=d, t_end=0.04).deg("PD").max() for d in DWS]
+for Tc, col in [(100.0, "C0"), (TC0, "C1"), (250.0, "C2"), (1e5, "k")]:
+    tw = [(upshift(Tc, dw_rpm=d, t_end=0.04).deg("PD") * N).max() for d in DWS]
     lab = "clutch never slips" if Tc > 1e4 else f"T_c = {Tc:g} Nm"
     ax.plot(DWS, tw, "o-", color=col, label=lab)
     if Tc < 1e4:
@@ -180,7 +192,7 @@ for Tc, col in [(200.0, "C0"), (250.0, "C1"), (350.0, "C2"), (1e5, "k")]:
         ax.axvline(dw_star, color=col, ls="--", lw=0.6)
 ax.axhline(STOP, color="r", ls="--", lw=0.8)
 ax.set_xscale("log"); ax.set_xlabel("speed difference left when the dog bites [rpm, crank]")
-ax.set_ylabel("peak damper twist [deg]")
+ax.set_ylabel("peak damper twist at the damper [deg]")
 ax.set_title("dotted: hand rule (clutch limit); dashed: dog impact just breaks the clutch loose")
 ax.legend(); plt.show()
 """),
@@ -207,7 +219,7 @@ contact, as long as you take the right inertia (everything that moves, $J_C+J_I$
 $$ T_e\,s = \tfrac12 (J_C + J_I)\,\Delta\omega_2^2 \;\Rightarrow\;
 \Delta\omega_2 = \sqrt{\frac{2\,T_e\,s}{J_C+J_I}} . $$
 
-For ±10° at the output shaft, a full window is 20° there, 52° at the crank (0.91 rad): with 120 Nm,
+For a free play of 20° at the output shaft (a full ±10° window), 52° at the crank (0.91 rad), and 120 Nm:
 $\Delta\omega_2$ ≈ 117 rad/s ≈ **1120 rpm, as large as the shift step itself**. The second hit then lands on the
 regime map as a full new event, and the engine torque adds to it. In the full model this is where the damper
 peak sits (60–78 ms).
@@ -219,21 +231,21 @@ w = 16000 / RPM
 rows = []
 for s_out in [0.0, 2.5, 5.0, 10.0, 15.0, 20.0]:
     s = np.radians(s_out) * GAP_REF
-    rr = upshift(250.0, dw_rpm=0.0, gap_out_deg=s_out, t_ret=0.0, Te=120.0, Tm=120.0, t_end=0.06, w0_all=w)
+    rr = upshift(TC0, dw_rpm=0.0, gap_out_deg=s_out, t_ret=0.0, Te=120.0, Tm=120.0, t_end=0.06, w0_all=w)
     on = np.abs(rr.tau("dog")) > 1.0
     i = np.argmax(on) if on.any() else -1
     dw_sim = (rr.w("input")[i] - rr.w("vehicle")[i]) * RPM if on.any() else 0.0
     dw_hand = np.sqrt(2 * 120.0 * s / (J_C + J_I)) * RPM
-    rows.append((s_out, dw_hand, dw_sim, rr.deg("PD").max()))
+    rows.append((s_out, dw_hand, dw_sim, (rr.deg("PD") * N).max()))
 for s_out, dh, ds, tw in rows:
     print(f"free play to the drive flank {s_out:4.1f} deg (output)  speed diff at contact: hand {dh:5.0f} rpm, "
           f"sim {ds:5.0f} rpm   peak damper twist {tw:.2f} deg")
 """),
 ("md", r"""
-The energy estimate of the speed difference matches the simulation to a few rpm. Beyond about 5° of free play
-the second hit **reaches the clutch limit**, just like the shift itself. The twist then saturates at 4.2°,
-which is the hand rule of B with the engine pushing ($T_e$ = +120 Nm instead of −25 Nm drag):
-`hand_twist(250, Te=120)` = 4.2°. With the engine torque on top, the second hit is the larger event. Hence, in the full model, dog play pushes the damper into the stop at higher $T_c$, and
+The energy estimate of the speed difference matches the simulation to a few rpm. The twist grows with the free
+play, from 4.7° to 5.9° at the damper, and **passes the 5° stop beyond about 12° of free play**. The upper
+bound is the hand rule of B with the engine pushing ($T_e$ = +120 Nm instead of −25 Nm drag):
+`hand_twist(TC0, Te=120)` = 6.7°. With the engine torque on top, the second hit is the larger event. Hence, in the full model, dog play pushes the damper into the stop at higher $T_c$, and
 the peak occurs when the torque returns.
 
 Two practical consequences: **the torque-return ramp** (slower = less speed difference built up in the free
@@ -262,14 +274,14 @@ for kname, val in items.items():
     print(f"{kname:55s} {val:7.1f} J")
 dw0 = 16000 * (1 - 1 / q) / RPM
 print(f"hand: clutch heat ½·J_C·Δω² = {0.5*J_C*dw0**2:.1f} J;  with the −25 Nm drag helping (notebook 3, B): "
-      f"½·J_C·Δω²·T_c/(T_c−T_e) = {0.5*J_C*dw0**2*250/(250+25):.1f} J")
+      f"½·J_C·Δω²·T_c/(T_c−T_e) = {0.5*J_C*dw0**2*TC0/(TC0+25):.1f} J")
 print("(the engine drag and the vehicle's reaction exchange the rest; the full account closes to "
       f"{abs(E['balance error']).max():.1e} J)")
 """),
 ("md", r"""
-About 80 % of the energy ends up as clutch heat, matching notebook 3's formula once the engine drag is
-included (it helps to slow the crank, so the clutch has less to do). The primary damper takes about 14 J, a
-tenth, mostly in its friction disc: **the damper does not absorb the shift, it only has to survive the clutch
+About three quarters of the energy ends up as clutch heat, close to notebook 3's formula once the engine drag
+is included (it helps to slow the crank, so the clutch has less to do). The primary damper takes about 18 J,
+an eighth, mostly in its friction disc: **the damper does not absorb the shift, it only has to survive the clutch
 torque.** That is why the damper design follows the clutch slip torque.
 
 ## F — How close is this to the full model?
@@ -296,24 +308,22 @@ if os.path.exists(p):
     for g_, col in zip(sorted(full), ["C2", "C0", "C1", "C3"]):
         plt.plot(tcs, [full[g_][T] for T in tcs], "o--", color=col, label=f"full model, dog play ±{g_:g}°")
     plt.axhline(STOP, color="r", ls="--", lw=0.8)
-    plt.xlabel("clutch slip torque T_c [Nm]"); plt.ylabel("peak damper twist [deg]"); plt.legend(fontsize=8)
+    plt.xlabel("clutch slip torque T_c [Nm]"); plt.ylabel("peak damper twist at the damper [deg]"); plt.legend(fontsize=8)
     plt.title("Full model (16,000 rpm, 40 ms cut) vs. hand rule"); plt.show()
 else:
     print("results/upshift/study.csv not found - run run_upshift_study.py in the parent folder first")
 """),
 ("md", r"""
-The full model now has the anti-hopping clutch (coast side 15.4 Nm) and the asymmetric damper (77 / 37
-Nm/deg); the sweep runs around the real drive-side slip torque of 178 Nm.
+The full model has the anti-hopping clutch (coast side 15.4 Nm), the asymmetric damper (77 / 37 Nm/deg at the
+damper) and runs here without the bump stop, so its twist is the travel the damper would need.
 
-- **From about 200 Nm up** the full model is at or below the hand rule. The crank has already lost speed
-  during the free flight, so part of the event sits left of the knee on the regime map (C): impact limit, not
-  clutch limit.
-- **Below about 200 Nm** the full model sits 0.2–0.7° *above* the hand rule. With a weak clutch the slip
-  phase is no longer the worst moment. The peak comes from the **torque returning** at full load: 120 Nm
-  steady is already 1.6°, plus the overshoot of the 15 ms ramp and the engine's order ripple. That gives a
-  floor of about 2.2–2.5° that the slip-phase rule does not cover.
-- At the real value (178 Nm) both effects are close: **2.8–3.1° in the full model, 2.7° by hand, about 2° to
-  the stop.** No case in this range reaches the bump stop.
+- **The full model stays about 20 % below the hand rule at every slip torque and every dog play.** The free
+  flight has already taken part of the speed difference, and the bouncing input shaft chops the slip pulse
+  (B). The hand rule is a safe upper bound.
+- **At the real value (178 Nm) the full model needs 4.9–5.2°: right at the 5° stop.** It crosses 5° at about
+  175 Nm. Dog play changes this by less than 0.3°.
+- So with this clutch, the 77 Nm/deg damper has no margin in an upshift. Inverting the hand rule, or the
+  full-model sweep (`UPSHIFT.md`), gives the rate needed: about 93 Nm/deg for a 10 % margin.
 
 So the hand rule gives the **slip-phase load**. The regime map tells you whether the slip phase happens at
 all, and the torque return (notebook 1's ramp DLF) sets a floor below it. That is the level of understanding a hand calculation can deliver. The details (bounce, ripple,
@@ -324,6 +334,8 @@ crank flexibility) are what the full model is for.
 Your instinct, energy plus torque plus inertia, is right. The order matters, and so does including every
 place energy can go:
 
+0. **Refer everything to one speed** (here the crank): $J n^2$, $k n^2$, $T n$, $\varphi/n$, and convert
+   the answer back where you compare it with a part's limit (the damper's ±5° are at the basket).
 1. **Split the event into phases** (dogs out → free flight → dog contact → slip → stick → torque return).
    For each phase write down which elements are **slipping** (fixed torque, no inertia passes) and which are
    **stuck** (rigid or a spring).
@@ -332,7 +344,7 @@ place energy can go:
 3. **Torques from Newton (rule 1).** An element carries what accelerates the inertia behind it. A slipping
    clutch carries $T_c$, full stop.
 4. **Time scales.** Compare the load's rise time and duration with the period of the mode *of that phase*
-   (here: the 343 Hz slip mode, not the 170 Hz driving mode). Step → DLF up to 2 (minus damping); short pulse
+   (here: the 165 Hz slip mode, not the 99 Hz driving mode). Step → DLF up to 2 (minus damping); short pulse
    → impulse; slow ramp → quasi-static.
 5. **Friction.** Subtract $T_f$ from the driving torque for a one-way swing; check lock-up for small
    oscillations ($A$ vs. $T_f$).
@@ -353,8 +365,8 @@ place energy can go:
 
 ## Exercises
 
-1. Use the inverted rule in B to find the minimum damper rate for $T_c$ = 200, 250 and 300 Nm with 10 %
-   margin to the stop. Check one with `upshift(..., stop=True)`.
+1. Use the inverted rule in B to find the minimum damper rate for $T_c$ = 150, 178 and 200 Nm with 10 %
+   margin to the stop (remember: the rule is an upper bound with this damper). Check one with `upshift(..., stop=True)`.
 2. Halve the torque-return ramp time in `upshift` (edit the 0.015). How does the second hit in D change?
 3. Give the basket more inertia (e.g. ×3). What happens to the slip mode, the overshoot and the damper twist?
    Why could a heavier basket be *good* for the damper?

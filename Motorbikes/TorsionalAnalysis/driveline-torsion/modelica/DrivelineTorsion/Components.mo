@@ -110,7 +110,11 @@ package Components "Chain building blocks with icons (same laws as drivetorsion/
     parameter SI.RotationalSpringConstant kLin = damper.sK*(damper.TPts[end] - damper.TPts[1])
       /(damper.phiPts[end] - damper.phiPts[1]) "rate used when linear = true (secant of the table)";
     parameter Boolean linear = false "true: linear spring-damper kLin, no stop, no friction";
+    parameter Real ratio = 1 "speed ratio damper / crank: converts to values AT THE DAMPER";
     SI.Torque Tf(start=0, fixed=true) "friction disc torque";
+    SI.Angle deltaDamper(displayUnit="deg") = delta*ratio "twist at the damper (physical)";
+    SI.Torque tauDamper = tau/ratio "torque at the damper (physical)";
+    SI.Angle phiStopDamper(displayUnit="deg") = damper.phiStop*ratio "bump stop at the damper (physical)";
   equation
     if linear then
       der(Tf) = 0;
@@ -135,7 +139,7 @@ package Components "Chain building blocks with icons (same laws as drivetorsion/
             fillPattern=FillPattern.Solid),
           Line(points={{56,-40},{70,-40},{70,0}}, color={0,0,0}),
           Text(extent={{-150,110},{150,70}}, textString="%name", textColor={0,0,255}),
-          Text(extent={{-150,-60},{150,-100}}, textString="Tfric=%damper.Tfric")}));
+          Text(extent={{-150,-60},{150,-100}}, textString="n=%ratio")}));
   end PrimaryDamper;
 
 
@@ -150,6 +154,9 @@ package Components "Chain building blocks with icons (same laws as drivetorsion/
     parameter Boolean slip = false "false: plain linear spring-damper k (no slip)";
     SI.Torque Tc(start=0, fixed=true) "elastic / friction torque of the disc package";
     SI.Torque Tmax "current slip torque (drive or coast side)";
+    parameter Real ratio = 1 "speed ratio clutch / crank: converts to values AT THE CLUTCH";
+    SI.Torque tauClutch = tau/ratio "torque at the clutch (physical)";
+    SI.AngularVelocity slipClutch = ddelta*ratio "slip speed at the clutch (physical; incl. elastic part)";
   equation
     Tmax = noEvent(if Tc >= 0 then TCap else TCapCoast);
     if slip then

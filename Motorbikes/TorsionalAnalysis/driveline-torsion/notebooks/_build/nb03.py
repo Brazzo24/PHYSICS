@@ -16,8 +16,9 @@ and it is why it protects everything behind it.
 | C | When does a stuck clutch break loose? | required torque vs. $T_c$ |
 | D | What does slip do to an impact? | the dog hit with and without slip |
 
-$T_c$ here is the slip torque referred to the crank (290 Nm in the full model as a first estimate, more
-likely 200–250 Nm; see `UPSHIFT.md`). Time ~25 min.
+$T_c$ here is the slip torque referred to the crank: the real clutch holds 370 Nm at the clutch, i.e.
+**178 Nm crank-referred** (× 0.48), and opens at 15.4 Nm on the coast side (notebook 5). The examples sweep
+around it. Time ~25 min.
 """),
 ("code", r"""
 import numpy as np

@@ -123,12 +123,13 @@ def diagram_model(dl, name, doc, damper_cls):
         desc = f'"{nm}: {dl.node_names[e]} - {dl.node_names[e + 1]}; {z}"'
         if e == ipd:
             decl.append(f"  Components.PrimaryDamper {els[e]}(redeclare Data.Dampers.{damper_cls} damper, "
-                        f"d={g(dl.c[e], 8)}, kLin={g(dl.k[e], 10)}, linear=not useNonlinear) {desc}\n    {place(x, y)};")
+                        f"d={g(dl.c[e], 8)}, kLin={g(dl.k[e], 10)}, ratio={g(inputs.PRIMARY_DAMPER.get('ratio', 1.0), 6)}, "
+                        f"linear=not useNonlinear) {desc}\n    {place(x, y)};")
         elif nm == inputs.CLUTCH["element"]:
             cl = inputs.CLUTCH
             decl.append(f"  Components.Clutch {els[e]}(k={g(dl.k[e], 10)}, d={g(dl.c[e], 8)}, TCap={g(cl['T_cap'], 6)}, "
                         f"TCapCoast={g(cl.get('T_cap_coast', cl['T_cap']), 6)}, n={g(cl['n'], 4)}, wEps={g(cl['w_eps'], 4)}, "
-                        f"slip=useClutchSlip) {desc[:-1]}; {g(cl.get('T_cap_clutch', 0), 4)} / {g(cl.get('T_coast_clutch', 0), 4)} Nm at the clutch\"\n"
+                        f"ratio={g(inputs.PRIMARY_RATIO, 6)}, slip=useClutchSlip) {desc[:-1]}; {g(cl.get('T_cap_clutch', 0), 4)} / {g(cl.get('T_coast_clutch', 0), 4)} Nm at the clutch\"\n"
                         f"    {place(x, y)};")
         elif nm == inputs.GEARBOX["element"]:
             gb = inputs.GEARBOX
@@ -214,11 +215,15 @@ end {name};
 
 # ----------------------------------------------------------------------------------------------- damper
 def damper_record(pd, name, doc):
+    ph = inputs.PRIMARY_DAMPER_PHYS
+    phys = (f"  // CRANK-REFERRED values. At the damper (speed ratio n = {ph['n']:g}): {ph['k_drive'] * np.pi / 180:.4g} / "
+            f"{ph['k_coast'] * np.pi / 180:.4g} Nm/deg drive / coast, stop +-{np.degrees(ph['phi_stop']):g} deg, "
+            f"friction {ph['T_fric']:g} Nm.\n  // Referral: k x n^2, T x n, angle / n (inputs.py, section 0).\n")
     phi = ", ".join(f"{np.degrees(x):.6g}" for x in pd["phi_pts"])
     T = ", ".join(g(x, 8) for x in pd["T_pts"])
     return f'''{HEAD}within DrivelineTorsion.Data.Dampers;
 record {name} "{doc}"
-  import Modelica.Units.Conversions.from_deg;
+{phys}  import Modelica.Units.Conversions.from_deg;
   extends DrivelineTorsion.Data.Damper(
     phiPts   = from_deg({{{phi}}}) "spring table: twist [deg]",
     TPts     = {{{T}}} "spring table: torque [N.m]",
@@ -357,8 +362,9 @@ def main():
     write_order(models, first=("V4Baseline",))
     pd = inputs.PRIMARY_DAMPER
     write(os.path.join(data, "Dampers", "Baseline.mo"),
-          damper_record(pd, "Baseline", f"Primary damper as of {DATE}: {pd['T_pts'][-1] / np.degrees(pd['phi_pts'][-1]):.4g} "
-                                        f"Nm/deg drive, {pd['T_pts'][0] / np.degrees(pd['phi_pts'][0]):.4g} Nm/deg coast, bump stop +-{np.degrees(pd['phi_stop']):g} deg, friction {pd['T_fric']:g} Nm"))
+          damper_record(pd, "Baseline", f"Primary damper as of {DATE}: {inputs.PRIMARY_DAMPER_PHYS['k_drive'] * np.pi / 180:.4g} / "
+                                        f"{inputs.PRIMARY_DAMPER_PHYS['k_coast'] * np.pi / 180:.4g} Nm/deg, stop +-"
+                                        f"{np.degrees(inputs.PRIMARY_DAMPER_PHYS['phi_stop']):g} deg, friction {inputs.PRIMARY_DAMPER_PHYS['T_fric']:g} Nm at the damper (stored crank-referred)"))
     engine(dl)
     mans = inputs.manoeuvres()
     for m in mans:

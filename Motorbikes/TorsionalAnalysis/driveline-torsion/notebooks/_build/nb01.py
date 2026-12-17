@@ -16,8 +16,14 @@ inertia by hand, and when does it go wrong?*
 | C | When is a load "sudden"? | dynamic load factor vs. rise time / period |
 | D | Can I get the peak from energy? | work–energy, **with momentum** |
 
-All numbers are the real chain lumped into a few inertias (crank-referred, from `inputs.py`), so every result
-can be compared with the full model. Time ~30 min.
+All numbers are the real chain lumped into a few inertias, from `inputs.py`, so every result can be compared
+with the full model. Time ~30 min.
+
+**Units: everything is referred to the crank.** A part turning at $n$ times crank speed enters with
+$J n^2$, $k n^2$, torque $T n$ and angle $\varphi/n$. The primary damper sits in the clutch basket
+($n$ = 0.48): its 77 Nm/deg at the damper are $77 \cdot 0.48^2$ = 17.7 Nm/deg = 1016 Nm/rad at the crank,
+and its ±5° bump stop is ±10.4° in crank degrees. Where a damper twist matters, the notebooks convert it back
+to the damper (× 0.48).
 """),
 ("code", r"""
 import numpy as np
@@ -33,9 +39,10 @@ print(f"J_E = {J_E*1e4:.1f} kg cm²   J_D = {J_D*1e4:.1f} kg cm²   k = {k:.0f} 
 """),
 ("md", r"""
 **Why only these two?** Behind the output shaft sit the chain and sprocket hub, then the rear-wheel damper
-RWD1 (773 Nm/rad), the wheel and the vehicle. At the damper's frequency (~170 Hz) the soft RWD1 lets the wheel
-and vehicle stand still, so the damper mode only "sees" $J_E$ against $J_D$. (The chain itself, 4970 Nm/rad, is
-stiff compared with these small inertias; its own mode is at 367 Hz.) Slow manoeuvres are different: there the vehicle is connected, which we
+RWD1 (773 Nm/rad), the wheel and the vehicle. For a first look we let the damper mode "see" only $J_E$ against
+$J_D$. Section B shows that this is rough here: RWD1 is not much softer than the primary damper
+(773 against 1016 Nm/rad), and one extra spring fixes it. (The chain itself, 4970 Nm/rad, is stiff compared
+with these small inertias; its own mode is at 354 Hz.) Slow manoeuvres are different: there the vehicle is connected, which we
 use in section A.
 
 ## A — How much torque does the spring carry?
@@ -64,7 +71,7 @@ plt.show()
 print(f"settled: {r.tau('PD')[-1]:.2f} Nm  vs hand {hand:.2f} Nm")
 """),
 ("md", r"""
-(The small damping, ζ ≈ 0.12, keeps the first peak below the 2× of an undamped system; section C explains the 2×.)
+(The damping used here, ζ ≈ 0.26, keeps the first peak below the 2× of an undamped system; section C explains the 2×.)
 
 With the chain free (clutch open, or the dogs out during a shift) the damper carries only 28 % of the engine
 torque. In normal driving the vehicle sits behind the damper: its inertia is so large that
@@ -92,12 +99,18 @@ ch.spring("PD", "E", "D", k)
 r = ch.simulate(0.03, phi0={"E": np.radians(1.0)})
 zc = r.t[1:][np.diff(np.sign(r.delta("PD"))) != 0]
 f_sim = 1 / (2 * np.mean(np.diff(zc)))
-print(f"J_red = {J_red*1e4:.2f} kg cm²   hand f_n = {f_n:.1f} Hz   simulation {f_sim:.1f} Hz   (full chain: 170 Hz)")
+print(f"J_red = {J_red*1e4:.2f} kg cm²   hand f_n = {f_n:.1f} Hz   simulation {f_sim:.1f} Hz   (full chain: 99 Hz)")
+# the same two inertias, with the rear-wheel damper RWD1 (773 Nm/rad) from J_D to the vehicle (standing still)
+M_ = np.diag([J_E, J_D]); K_ = np.array([[k, -k], [-k, k + 773.0]])
+f2 = np.sort(np.sqrt(np.linalg.eigvals(np.linalg.solve(M_, K_)).real)) / (2 * np.pi)
+print(f"with RWD1 to ground: {f2[0]:.1f} Hz (shuffle; full chain 26.5 Hz) and {f2[1]:.1f} Hz (damper; full chain 99 Hz)")
 """),
 ("md", r"""
-The two-inertia model gives 174 Hz against 170 Hz in the full chain: the rest of the chain adds a little
-inertia. **Lumping works as long as the parts you merge move almost rigidly in the mode you care about**
-(`REDUCTION.md` has the details).
+The two-inertia model gives 83 Hz against 99 Hz in the full chain. Here the "vehicle stands still behind a
+soft RWD1" assumption is too crude, because RWD1 is nearly as stiff as the damper. Adding RWD1 as one spring to
+ground gives 100 Hz, and the shuffle mode (27 Hz) appears for free. **Lumping works as long as the parts you
+merge move almost rigidly, and the springs you drop are much softer than the one you study, in the mode you
+care about** (`REDUCTION.md` has the details).
 
 ## C — When is a load "sudden"? The dynamic load factor
 
@@ -133,9 +146,11 @@ plt.xlabel("rise time / period of the damper mode  t_r / T_n"); plt.ylabel("peak
 plt.legend(); plt.title(f"Dynamic load factor (T_n = {Tn*1e3:.2f} ms)"); plt.show()
 """),
 ("md", r"""
-For the damper mode ($T_n$ ≈ 5.8 ms) the engine-torque ramps of our manoeuvres (5–20 ms) are 0.9–3.5 periods
-long, so they excite the damper only mildly. **A dog hitting, or a clutch that suddenly grabs, takes well under
-a millisecond: that is a true step, DLF ≈ 2.** This is why the shift, not the throttle, loads the damper.
+For the damper mode ($T_n$ ≈ 12 ms in the two-mass model, 10 ms in the full chain) the engine-torque ramps of
+our manoeuvres (5–20 ms) are only 0.4–1.7 periods long. The 5 ms torque drop of an ignition cut is almost a
+step (DLF ≈ 1.7); the 15–20 ms ramps still give about 1.2. **A dog hitting, or a clutch that suddenly grabs,
+takes well under a millisecond: that is a true step, DLF ≈ 2.** With this soft damper both the throttle and
+the shift load it dynamically.
 
 ## D — Can I get the peak from energy?
 
@@ -238,8 +253,8 @@ print(f"largest balance error {abs(E['balance error']).max():.1e} J of {E['kinet
 2. **$J_{red} = J_1J_2/(J_1+J_2)$** sets the frequency of two-mass systems and the energy available in an
    impact. The lighter side dominates.
 3. **Rise time relative to the period decides the overshoot.** Up to 2× for a step; about 1 when the rise
-   takes longer than the period. Engine-torque ramps are mild for the damper; impacts and grabbing clutches
-   are steps.
+   takes longer than the period. For the soft primary damper (~10 ms period) even the engine-torque ramps
+   are fairly sudden; impacts and grabbing clutches are steps.
 4. **Energy works when the losses and the momentum split are known.** Then it gives the peak in one line:
    $\delta_{max} = 2T_{qs}/k$ for a step, $T_{max} = \Delta\omega\sqrt{kJ_{red}}$ for an impact.
 

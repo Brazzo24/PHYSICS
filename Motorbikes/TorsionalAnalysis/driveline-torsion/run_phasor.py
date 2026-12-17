@@ -341,13 +341,14 @@ def main():
     s = ph.synthesize(res.D[:, :, e], orders)
     Dm = Tm[:, e] / dl.k[e]
     fig, ax = plt.subplots(figsize=(11, 4.2))
-    ax.fill_between(rpm, np.rad2deg(Dm + s.min(1)), np.rad2deg(Dm + s.max(1)), color=plots.SERIES[0], alpha=0.25, lw=0,
-                    label="min..max over the cycle")
-    ax.plot(rpm, np.rad2deg(Dm), color=plots.SERIES[0], lw=1.6, label="mean (stage-1 rate)")
-    ax.axhline(np.rad2deg(inputs.PRIMARY_DAMPER["phi_stop"]), color="#ec4647", lw=1.2, ls=":")
+    n_pd = inputs.PRIMARY_DAMPER.get("ratio", 1.0)        # crank-referred angle x n = angle at the damper
+    ax.fill_between(rpm, np.rad2deg(Dm + s.min(1)) * n_pd, np.rad2deg(Dm + s.max(1)) * n_pd, color=plots.SERIES[0],
+                    alpha=0.25, lw=0, label="min..max over the cycle")
+    ax.plot(rpm, np.rad2deg(Dm) * n_pd, color=plots.SERIES[0], lw=1.6, label="mean (drive-side rate)")
+    ax.axhline(np.rad2deg(inputs.PRIMARY_DAMPER["phi_stop"]) * n_pd, color="#ec4647", lw=1.2, ls=":")
     ax.axvspan(*inputs.RPM_OPERATING, color="#f2f2f2", lw=0, zorder=0)
     ax.set_xlabel("engine speed [rpm]")
-    ax.set_ylabel("Primary_Damper twist [deg]")
+    ax.set_ylabel("Primary_Damper twist at the damper [deg]")
     ax.set_title("Primary damper at full load, steady state (linear: stage-1 rate, friction disc slipping freely)",
                  loc="left")
     ax.legend(fontsize=8)

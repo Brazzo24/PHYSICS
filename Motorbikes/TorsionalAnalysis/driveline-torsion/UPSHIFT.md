@@ -1,5 +1,42 @@
 # Upshift with clutch slip and gear change
 
+## Correction 2026-12-16: primary damper data referred to the crank
+
+**What changed.** The damper data (77 / 37 Nm/deg, ±5° bump stop, 30 Nm friction) are measured **at the damper**,
+which turns with the clutch basket at 0.48 × crank speed. The model is crank-referred. Until now these values
+had been entered as if they were crank-referred. Correctly referred (k × n², T × n, angle / n, n = 0.48) they
+are **1016 / 488 Nm/rad, 14.4 Nm and ±10.4°**: the damper was modelled 4.3× too stiff. The clutch values,
+dog play and the 700 Nm were already referred correctly. `inputs.py` now takes the damper physically
+(`PRIMARY_DAMPER_PHYS`) and refers it automatically. All results below report the damper **at the damper**.
+The results of the sections further down (2026-12-15 and 2026-12-14) are superseded where they concern the damper.
+
+**Modal.** Damper mode **99 Hz** (was 170 Hz), ζ 0.17; with the coast rate 81 Hz. Order 2 crosses it at
+2980 rpm (coast 2420 rpm), below the 4000 rpm range; order 1.5 at 3970 rpm. The sheet's original damper value
+(1110 Nm/rad, 102 Hz) was close to the corrected one.
+
+**Results** (`results/upshift/`, sweeps without bump stop = travel needed; Python = OpenModelica within 0.06 Nm)
+
+| | damper twist at the damper | comment |
+|---|---|---|
+| Upshift 4→5, clutch 178 / 15.4 Nm, all dog plays 0–15°, cuts 33–71 ms, 12,000–20,000 rpm | **4.9–5.3°** drive, ≥ −1.4° coast | **at or slightly beyond the 5° stop**; damper torque ≈ 435 Nm at the damper |
+| Same, clutch never slips | 11–13° | the clutch slip still decides the damper load |
+| Upshift, damper rate ×1.25 / ×1.5 / ×2 (96 / 116 / 154 Nm/deg) | 4.1–4.4° / 3.5–3.8° / 2.7–3.0° | **about 93 Nm/deg drive side for a 10 % margin** |
+| Upshift, damper rate ×0.75 (58 Nm/deg) | 6.6–6.7° | |
+| Tip-in 8000 rpm (with stop) | 4.69° | 6 % margin |
+| Quickshift, cut only (with stop) | 5.02° | touches the stop |
+| Full-load run-up | 2.3–4.1° | static 3.25° at 120 Nm, plus ripple near 4000 rpm |
+| Tip-out | 3.45° / −1.0° | |
+
+* The cut duration still hardly matters (4.9–5.3°); the drive-side slip torque of the clutch governs.
+* The output-shaft torque is unchanged by the correction (480–680 Nm, 2 ms mean, against 700 Nm measured).
+* **Crank nose (P1):** with the softer damper the 770 Hz crank-nose mode loses damping from the driveline
+  (ζ 0.012 → 0.008); peak Segment2 torque 1500 Nm (was 1143 Nm). The isolating generator coupling still cuts it
+  by 90–94 %.
+* Hand rule (notebook 4) with the corrected damper: 6.2° for 178 Nm — an upper bound; the full model needs
+  20 % less (the dog bounce chops the clutch pulse, the free flight takes part of the speed step).
+
+---
+
 ## Update 2026-12-15: anti-hopping clutch and asymmetric damper
 
 **New data**
@@ -14,10 +51,10 @@
 * Python and OpenModelica agree within 0.09 Nm on all six manoeuvres.
 
 **Coast-side damper mode**
-* 129 Hz with the coast rate, against 170 Hz with the drive rate. Order 2 crosses it at 3900 rpm.
+* (superseded 2026-12-16: 81 Hz coast / 99 Hz drive)
 * Under steady drive the damper sits on the drive side, so this matters only around torque reversals.
 
-**Results** (`results/upshift/`, summary.md; old results in `results/_superseded_2026-12-14/`)
+**Results — superseded for the damper by the correction of 2026-12-16 above** (old results in `results/_superseded_2026-12-16/`)
 
 | | damper drive peak | damper coast peak | comment |
 |---|---|---|---|

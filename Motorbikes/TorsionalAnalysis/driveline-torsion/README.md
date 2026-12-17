@@ -11,6 +11,8 @@ The project has these parts:
 5. **Reduced models (design helper)**: concentrated-inertia models obtained by cutting at chosen elements. There are four lumping methods (rigid, centroid, modal-energy, fitted) and a cut suggestion, and every model is verified against the full chain: modes, torque transfer and nonlinear transients. **See `REDUCTION.md`** for the options, explanations, limitations and results.
 6. **Phasor / order-domain analysis**: steady-state response per engine order with the real per-cylinder excitation of crank-torsion-rootcause (same engine). Gives phase stars, order tracking, power flow and a modal split, in about 1 s, verified against the time domain. **See `PHASOR.md`.**
 
+**Damper data correction (2026-12-16):** the primary damper's 77 / 37 Nm/deg, ±5° and 30 Nm are measured at the damper (basket, 0.48 × crank) and are now referred to the crank automatically (`inputs.py` section 0): 1016 / 488 Nm/rad. Damper mode 99 Hz; the upshift needs 4.9–5.3° at the damper, i.e. the 5° stop is reached; about 93 Nm/deg (drive) would give 10 % margin. See `UPSHIFT.md` (top).
+
 **Explanation notebooks (2026-12-15):** `notebooks/` builds a feel for clutch slip, primary damper (spring + friction disc) and dog engagement with 2–4-inertia partial models and hand calculations checked against simulation, ending in a hand-calculation recipe for the upshift. **See `notebooks/README.md`.**
 
 **Anti-hopping clutch and asymmetric damper (2026-12-15):** clutch 370 / 32 Nm at the clutch (178 / 15.4 Nm crank-referred), damper 77 / 37 Nm/deg (drive / coast), clutch slip on in all nonlinear manoeuvres. Upshift damper peak 2.4–3.1°; model output-shaft torque matches the measured 700 Nm. See `UPSHIFT.md` (top) and `notebooks/05_*`.
@@ -18,7 +20,7 @@ The project has these parts:
 **Upshift model (2026-12-14):** `Upshift45` adds the real 4th -> 5th ratio change (dog out, free flight, dog in with free play) and clutch slip (`CLUTCH`, `GEARBOX`, `SHIFT` in `inputs.py`, primary ratio 0.48, gears 0.80 / 0.87). In an upshift the slipping clutch limits the primary damper torque to about TCap + 60…110 Nm; the clutch slip torque, not the cut duration, is the main parameter. **See `UPSHIFT.md`.**
 
 **Baseline as of 2026-12-09:**
-* Primary damper: 77 Nm/deg (4412 Nm/rad, linear), 30 Nm friction disc, bump stop ±5°.
+* Primary damper: 77 Nm/deg (drive; 37 Nm/deg coast since 2026-12-15), 30 Nm friction disc, bump stop ±5° — all **at the damper** (clutch basket, 0.48 × crank speed). In the crank-referred model: 1016 / 488 Nm/rad, 14.4 Nm, ±10.4° (corrected 2026-12-16; until then the damper data had been used as if crank-referred, i.e. 4.3× too stiff).
 * Analysis range: 4000–20000 rpm.
 * The transient models (Python and Modelica) now use the **real per-cylinder excitation** of crank-torsion-rootcause, the same as the phasor analysis: gas plus oscillating-mass order phasors up to order 6, interpolated at the actual crank speed, gas part scaled with load.
 * Manoeuvres: tip-in and tip-out at 8000 rpm, quickshift at 16000 rpm, run-up 4000→20000 rpm.

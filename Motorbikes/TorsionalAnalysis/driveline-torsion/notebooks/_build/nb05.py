@@ -30,8 +30,9 @@ dl.style()
 v = dl.values_from_full_model()
 J_E, J_B, J_I, J_O = v["J_E"], v["J_B"], v["J_I"], v["J_O"]
 J_D, J_C = J_B + J_I + J_O, J_E + J_B
-k_d = v["k_PD"]                      # drive side 77 Nm/deg
-k_c = 37.0 * 180 / np.pi             # coast side 37 Nm/deg
+k_d = v["k_PD"]                      # drive side: 77 Nm/deg at the damper = 1016 Nm/rad crank-referred
+k_c = v["k_PD_coast"]                # coast side: 37 Nm/deg at the damper = 488 Nm/rad crank-referred
+n_PD = N = v["n_PD"]                 # damper speed / crank speed: angles x N are AT THE DAMPER
 Tf, c_pd = v["T_fric"], v["c_PD"]
 Tc_d, Tc_c = 370.0 * v["primary_ratio"], 32.0 * v["primary_ratio"]
 RPM = dl.RPM
@@ -65,23 +66,23 @@ ch = dl.Chain()
 ch.inertia("E", J_E); ch.inertia("D", J_D)
 ch.damper("PD", "E", "D", k_d, k_coast=k_c)
 r = ch.simulate(0.03, dt=5e-6, phi0={"E": np.radians(2.0)})
-d = r.deg("PD")
+d = r.deg("PD") * N
 up = r.t[1:][(d[:-1] < 0) & (d[1:] >= 0)]
 print(f"f_drive {f_d:.0f} Hz, f_coast {f_c:.0f} Hz -> hand f_bi {f_bi:.0f} Hz, simulation {1/np.mean(np.diff(up)):.0f} Hz")
 print(f"amplitudes: drive {d.max():.2f} deg, coast {d.min():.2f} deg, ratio {-d.min()/d.max():.2f} (hand {np.sqrt(k_d/k_c):.2f});"
       f" mean twist {np.mean(d):.2f} deg")
 plt.plot(r.t*1e3, d, label="two rates 77 / 37 Nm/deg")
 ch2 = dl.Chain(); ch2.inertia("E", J_E); ch2.inertia("D", J_D); ch2.spring("PD", "E", "D", k_d)
-plt.plot(r.t*1e3, ch2.simulate(0.03, dt=5e-6, phi0={"E": np.radians(2.0)}).deg("PD"), alpha=0.6, label="symmetric 77 Nm/deg")
-plt.axhline(0, color="k", lw=0.5); plt.xlabel("time [ms]"); plt.ylabel("damper twist [deg]"); plt.legend()
+plt.plot(r.t*1e3, ch2.simulate(0.03, dt=5e-6, phi0={"E": np.radians(2.0)}).deg("PD") * N, alpha=0.6, label="symmetric 77 Nm/deg")
+plt.axhline(0, color="k", lw=0.5); plt.xlabel("time [ms]"); plt.ylabel("damper twist at the damper [deg]"); plt.legend()
 plt.title("Free swing from 2° (no damping)"); plt.show()
-print("full chain, modal: damper mode 170 Hz with the drive rate, 129 Hz with the coast rate;"
-      " order-2 crossing 5100 rpm (drive) / 3900 rpm (coast)")
+print("full chain, modal: damper mode 99 Hz with the drive rate, 81 Hz with the coast rate;"
+      " order-2 crossing 2980 rpm (drive) / 2420 rpm (coast) - both below the 4000 rpm range")
 """),
 ("md", r"""
 ## B — Load steps per side
 
-Notebook 2's rule holds per side: a step that drives the damper into the coast side twists it by
+Notebook 2's rule holds per side (twists shown at the damper): a step that drives the damper into the coast side twists it by
 $2(T_{qs}-T_f)/k_c$, about **twice** as far as the same step on the drive side. A coast step therefore uses up
 the ±5° much sooner, unless something limits the coast torque. That something is the slipper clutch.
 """),
@@ -92,8 +93,8 @@ for lab, sign, kk in [("drive step +80 Nm", 1, k_d), ("coast step -80 Nm", -1, k
     ch.damper("PD", "E", "wheel", k_d, Tf=Tf, k_coast=k_c, phi_presl=np.radians(0.005))
     ch.torque("E", sign * T)
     r = ch.simulate(0.02, dt=5e-6)
-    peak = r.deg("PD").max() if sign > 0 else r.deg("PD").min()
-    print(f"{lab}: sim {peak:+.2f} deg   hand ±2(T - T_f)/k = {sign*np.degrees(2*(T - Tf)/kk):+.2f} deg")
+    peak = (r.deg("PD") * N).max() if sign > 0 else (r.deg("PD") * N).min()
+    print(f"{lab}: sim {peak:+.2f} deg   hand ±2(T - T_f)/k = {sign*np.degrees(2*(T - Tf)/kk)*N:+.2f} deg (at the damper)")
 """),
 ("md", r"""
 ## C — The anti-hopping clutch in coast
@@ -101,8 +102,8 @@ for lab, sign, kk in [("drive step +80 Nm", 1, k_d), ("coast step -80 Nm", -1, k
 On the coast side the slipper passes at most $T_{cc}$ = 15.4 Nm (crank-referred). Two consequences:
 
 1. **The damper's coast load is capped.** Whatever the wheel does, the damper carries at most the slipper
-   torque plus what accelerates the engine side, about $T_{cc}$ quasi-statically. That is 0.4° on the 37 Nm/deg
-   side, and up to about twice that dynamically.
+   torque plus what accelerates the engine side, about $T_{cc}$ quasi-statically. That is 0.9° at the damper on
+   the 37 Nm/deg side, and up to about twice that dynamically.
 2. **If the engine drag exceeds the threshold, the engine falls away from the wheel.** With the clutch
    slipping on the coast side, Newton on the crank side gives
 
@@ -122,21 +123,22 @@ for lab, Tcc in [("slipper 15.4 Nm", Tc_c), ("no slipper", Tc_d)]:
     ch.torque("engine", lambda t: 120.0 if t < 0.02 else max(-25.0, 120.0 - 145.0*(t - 0.02)/0.02), breaks=[0.02, 0.04])
     r = ch.simulate(0.25, dt=2e-5, x0={"clutch": 120.0 * J_B / J_C + 120 * 0}, phi0={"engine": 120.0 / k_d})
     ax[0].plot(r.t*1e3, r.rpm("engine") - 8000, label=lab)
-    ax[1].plot(r.t*1e3, r.deg("PD"), label=lab)
+    ax[1].plot(r.t*1e3, r.deg("PD") * N, label=lab)
+    m_ = r.t > 0.04
+    print(f"{lab:16s} damper twist after the tip-out: min {(r.deg('PD')[m_] * N).min():+.2f} deg, "
+          f"end {(r.deg('PD') * N)[-1]:+.2f} deg (at the damper);  crank - wheel at the end {r.rpm('engine')[-1] - 8000:+.0f} rpm")
 t = np.linspace(0.04, 0.25, 50)
 ax[0].plot(t*1e3, -(25.0 - Tc_c) / J_C * (t - 0.04) * RPM, "k--", lw=0.8, label="hand: −(|T_drag| − T_cc)/J_C · t")
 ax[0].set_ylabel("crank − wheel-synchronous speed [rpm]"); ax[0].legend(fontsize=8)
-ax[1].set_ylabel("damper twist [deg]"); ax[1].legend(fontsize=8)
+ax[1].set_ylabel("damper twist at the damper [deg]"); ax[1].legend(fontsize=8)
 for a in ax: a.set_xlabel("time [ms]")
 plt.suptitle("Tip-out at 8000 rpm: 120 Nm -> -25 Nm drag in 20 ms"); plt.tight_layout(); plt.show()
 """),
 ("md", r"""
-In this plain tip-out the damper hardly moves either way. Without the slipper it settles slightly on the coast
-side (−0.2°): the 25 Nm drag is below the 30 Nm friction disc, so the disc holds most of it. With the slipper it
-stays on the drive side (+0.1°), because the clutch opens before the damper is unloaded. The visible effect is
-the **speed**: with the slipper the engine falls away from the wheel, exactly as fast as the hand formula says.
-Notebook 4's lesson applies again: the damper is loaded by *impacts and slip events*, not by slow torque
-changes.
+In this tip-out, without the slipper the damper settles on the soft coast side at about −1.6° (at the damper):
+the 25 Nm engine drag now goes through the 37 Nm/deg side. With the slipper it stays at −0.3°, because the
+clutch opens at 15.4 Nm. The price is the **speed**: the engine falls away from the wheel, about 1400 rpm in
+0.2 s, exactly as fast as the hand formula says.
 
 ## D — The upshift with both features
 
@@ -167,26 +169,28 @@ for j, gap in enumerate([0.0, 10.0]):
         r = upshift(Tcc, kk, gap_out=gap)
         slip = r.rpm("basket") - r.rpm("input")
         ax[0, j].plot(r.t*1e3, slip, color=col, lw=0.8, label=lab)
-        ax[1, j].plot(r.t*1e3, r.deg("PD"), color=col, label=lab)
-        rows.append((gap, lab, r.deg("PD").max(), r.deg("PD").min(), slip.max(), slip.min()))
+        ax[1, j].plot(r.t*1e3, r.deg("PD") * N, color=col, label=lab)
+        rows.append((gap, lab, (r.deg("PD") * N).max(), (r.deg("PD") * N).min(), slip.max(), slip.min()))
     ax[0, j].set_title(f"dog free play ±{gap:g}° (output shaft)")
     ax[1, j].axhline(5, color="k", ls="--", lw=0.6); ax[1, j].axhline(-5, color="k", ls="--", lw=0.6)
     ax[1, j].set_xlabel("time after the ignition cut [ms]")
-ax[0, 0].set_ylabel("clutch slip: basket − input [rpm]"); ax[1, 0].set_ylabel("damper twist [deg]")
+ax[0, 0].set_ylabel("clutch slip: basket − input [rpm]"); ax[1, 0].set_ylabel("damper twist at the damper [deg]")
 ax[0, 0].legend(fontsize=8); plt.tight_layout(); plt.show()
-hand = np.degrees(((Tc_d * J_E - 25 * J_B) / J_C - Tf) * (1 + 0.55) / k_d)
+hand = np.degrees(((Tc_d * J_E - 25 * J_B) / J_C - Tf) * (1 + 0.55) / k_d) * N     # at the damper
 print(f"hand rule of notebook 4 for the drive side at T_c = {Tc_d:.0f} Nm: {hand:.2f} deg")
 for gap, lab, dmax, dmin, smax, smin in rows:
     print(f"play ±{gap:4.1f}°  {lab:36s} damper {dmax:+.2f} / {dmin:+.2f} deg   slip {smax:+5.0f} / {smin:+5.0f} rpm")
 """),
 ("md", r"""
-- **Drive side:** unchanged by the slipper. The peak follows notebook 4's clutch limit, now with 178 Nm:
-  about 2.7°, leaving more than 2° to the stop.
-- **Coast side:** without the slipper, the soft 37 Nm/deg side swings to −2.1° (no dog play) and close to the
-  stop, −4°, with dog play: the dog rebounding onto its coast flank drives the crank side backwards through
-  the soft side. **With the slipper the coast swing almost disappears (≥ −0.2°)**: the clutch simply opens.
+- **Drive side:** hardly changed by the slipper. The peak follows notebook 4's clutch limit with 178 Nm: 4.8°
+  at the damper without dog play, 5.8° with ±10° play, i.e. **at or beyond the 5° stop** (no stop in this
+  model; hand upper bound 6.2°).
+- **Coast side:** without the slipper, the soft 37 Nm/deg side swings to −5.8° (no dog play) and −7.2° with dog
+  play, **beyond the stop on the coast side**: the dog rebounding onto its coast flank drives the crank side
+  backwards through the soft side. **With the slipper the coast swing stays within −0.9°**: the clutch simply
+  opens.
 - **Slip:** with the slipper the crank falls *below* the input shaft during the remaining cut (negative slip,
-  up to about −1000 rpm with dog play). The measured speed difference between crank and input shaft can
+  up to about −1200 rpm with dog play). The measured speed difference between crank and input shaft can
   therefore have both signs, and its size depends on how long the cut continues after the dog has engaged.
 
 **What the asymmetry means for the design.** The soft coast side is only safe *because* the slipper caps the
@@ -208,7 +212,7 @@ drive-side slip torque (notebook 4).
 
 1. Raise the coast threshold to 60 Nm (clutch) = 29 Nm (crank) in D. When does the coast side reach the stop?
 2. In C, set the engine drag to exactly the threshold. What happens to the speed and the damper?
-3. Modal question: at which rpm does order 2 cross the coast-side damper mode (129 Hz)? Is that inside the
+3. Modal question: at which rpm does order 1.5 cross the coast-side damper mode (81 Hz in the full chain)? Is that inside the
    operating range, and when would the damper actually sit on the coast side there?
 """),
 ]

@@ -45,7 +45,7 @@ The chain runs in three framed rows, all values referred to crank speed:
 | RWD1 | `LashElement` (red) | `k` | `k`, `d`, `lash`, `phiStop`, `kStop` |
 | Disc_Package | `Clutch` | `TCap / -TCapCoast` | `k`, `d`, drive-side slip torque `TCap` (178 Nm = 370 Nm at the clutch), coast-side `TCapCoast` (15.4 Nm = 32 Nm anti-hopping threshold), `slip` (model switch `useClutchSlip`) |
 | RotSD3 | `Gearbox` | `q` | `k`, `d`, ratios `qOld`/`qNew`, upshift timing `tDis`, `dtDis`, `tEng`, dog free play `gap` |
-| Primary_Damper (asymmetric table: 77 Nm/deg drive, 37 Nm/deg coast; `kLin` = drive rate for linear runs) | `PrimaryDamper` (red) | `Tfric` | record `damper` (spring table, `sK`, bump stop, friction disc; dropdown of all damper laws), `d` |
+| Primary_Damper (asymmetric table: 77 / 37 Nm/deg drive / coast at the damper, stored crank-referred; `kLin` = drive rate for linear runs) | `PrimaryDamper` (red) | `n` (speed ratio) | record `damper` (spring table, `sK`, bump stop, friction disc; dropdown of all damper laws), `d` |
 | engine | `Engine` | `ef` | record `data` (cylinders, orders, excitation file; dropdown), `ef`, `useRipple` |
 | dyno | `Dyno` | `kp` | `kp`, `Jsum` |
 
@@ -58,6 +58,20 @@ Top-level parameters of the model:
 The engine applies one torque per cylinder to its crank pin and reads the crank angle at CrankPin1. A blue signal line carries the mean torque to the dyno for the feed-forward.
 
 Hovering over a block shows its description: original element name, the two nodes it connects, and the ζ used for its damping. The damping is `d = 2·ζ·sqrt(k·J_eff)`. If you change `k` by hand, scale `d` by `sqrt(k_new/k_old)` to keep ζ.
+
+## Referred values and physical outputs
+
+The whole model runs in crank-referred coordinates: a part at $n$ × crank speed enters with $J n^2$, $k n^2$,
+$T n$, $\varphi / n$ (`inputs.py`, section 0). The damper record holds referred values; its comment lines give
+the physical ones (77 / 37 Nm/deg, ±5°, 30 Nm at the damper). Two blocks also give physical outputs at their own
+speed (parameter `ratio` = 0.48):
+
+| block | variable | meaning |
+|---|---|---|
+| `Primary_Damper` | `deltaDamper`, `tauDamper`, `phiStopDamper` | twist, torque and bump stop **at the damper** |
+| `Disc_Package` | `tauClutch`, `slipClutch` | torque and slip speed **at the clutch** |
+
+Plot `Primary_Damper.deltaDamper` against `Primary_Damper.phiStopDamper` (5°) to check the stop.
 
 ## Making variants
 

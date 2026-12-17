@@ -298,6 +298,8 @@ def style():
 
 def values_from_full_model():
     """Lumped values from the real chain (inputs.py), so the notebooks use the same numbers as the full model.
+    All values are CRANK-REFERRED, like the model (n_PD = damper speed / crank speed converts back:
+    angle at the damper = angle x n_PD, torque at the damper = torque / n_PD).
     Engine side = all inertias up to the primary gear; basket = Clutch_PD; input = ClutchPackage + PrimaryShaft."""
     import os
     import sys
@@ -315,6 +317,7 @@ def values_from_full_model():
         J_E=J_E, J_B=J["Clutch_PD"], J_I=J["ClutchPackage"] + J["PrimaryShaft"],
         J_O=J["SecondaryShaft"] + J["Sprock_HUB"],
         k_PD=k["Primary_Damper"], c_PD=dict(zip(dl.el_names, dl.c))["Primary_Damper"],
+        k_PD_coast=pd["T_pts"][0] / pd["phi_pts"][0], n_PD=pd.get("ratio", 1.0),
         T_fric=pd["T_fric"], phi_stop=pd["phi_stop"], k_disc=k["Disc_Package"], k_dog=k["RotSD3"],
         T_cap=inputs.CLUTCH["T_cap"], T_max=inputs.ENGINE["T_max"], T_coast=inputs.ENGINE["T_coast"],
         q_step=inputs.GEARBOX["ratios"][5] / inputs.GEARBOX["ratios"][4],

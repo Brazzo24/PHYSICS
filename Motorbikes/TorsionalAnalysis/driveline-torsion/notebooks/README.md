@@ -17,18 +17,24 @@ with energy, torque and inertia work, and when does it go wrong?*
 
 Read them in order; each takes 25–45 minutes. Notebook 5 adds the anti-hopping clutch and the asymmetric damper (data of 2026-12-15). Each ends with take-aways and exercises.
 
+**Units.** Everything is referred to the crank, like the full model: $J n^2$, $k n^2$, $T n$, $\varphi/n$ for a
+part at $n$ × crank speed. The primary damper (in the clutch basket, $n$ = 0.48) has 77 / 37 Nm/deg, ±5° and
+30 Nm **at the damper** = 1016 / 488 Nm/rad, ±10.4° and 14.4 Nm at the crank. Damper twists are reported at
+the damper where they are compared with the stop. (Corrected 2026-12-16: until then the damper data had been
+used as if crank-referred.)
+
 ## The key results
 
 | quantity | hand formula | checked |
 |---|---|---|
 | torque in an element | torque that accelerates everything behind it | nb 1 A |
-| two-mass frequency | $f = \frac{1}{2\pi}\sqrt{k/J_{red}}$, $J_{red} = J_1J_2/(J_1+J_2)$ | nb 1 B (174 Hz vs 170 Hz full chain) |
+| two-mass frequency | $f = \frac{1}{2\pi}\sqrt{k/J_{red}}$, $J_{red} = J_1J_2/(J_1+J_2)$ | nb 1 B (83 Hz; 100 Hz with RWD1 to ground; full chain 99 Hz) |
 | step, no friction | peak = 2 × quasi-static; ramp: DLF $= 1+|\sin(\pi t_r/T_n)|/(\pi t_r/T_n)$ | nb 1 C |
 | impact through a spring | $T_{max} = \Delta\omega\sqrt{k J_{red}}$ | nb 1 D |
 | step with friction disc | $\delta_{max} = 2(T_{qs}-T_f)/k$ | nb 2 B |
 | friction damper lock-up | ripple amplitude below $T_f (J_E+J_D)/J_D$ → damper rigid | nb 2 D |
 | clutch slip | $T = T_c$; $t_s = J_{red}\Delta\omega/T_c$; $Q = \tfrac12 J_{red}\Delta\omega^2 \cdot T_c/(T_c - T_e)$ | nb 3 A, B |
-| **damper twist in an upshift** | $\delta \approx (T_{qs}-T_f)(1+e^{-\pi\zeta/\sqrt{1-\zeta^2}})/k$, $T_{qs} \approx 0.93\,T_c$, ζ of the 343 Hz *slip* mode | nb 4 B (±0.4°) |
+| **damper twist in an upshift** | $\delta \approx (T_{qs}-T_f)(1+e^{-\pi\zeta/\sqrt{1-\zeta^2}})/k$, $T_{qs} \approx 0.93\,T_c$, ζ of the 165 Hz *slip* mode | nb 4 B (upper bound; simulation 20–25 % lower with the soft damper) |
 | speed gained in dog free play | $T_e s = \tfrac12 J\Delta\omega^2$ | nb 4 D |
 | two-rate spring | $f_{bi} = 2f_df_c/(f_d+f_c)$, $a_c/a_d = \sqrt{k_d/k_c}$ | nb 5 A |
 | slipper in coast | coast torque ≤ $T_{cc}$; engine falls away at $(|T_{drag}|-T_{cc})/J_C$ | nb 5 C |

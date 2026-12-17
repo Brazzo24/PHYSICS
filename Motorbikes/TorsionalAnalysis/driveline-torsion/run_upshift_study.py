@@ -30,20 +30,22 @@ PD, CL, GB = ident(inputs.PRIMARY_DAMPER["element"]), ident(inputs.CLUTCH["eleme
 CRANK, INPUT = "CrankPin1", "PrimaryShaft"
 R_OUT = inputs.PRIMARY_RATIO * inputs.GEARBOX["ratios"][inputs.GEARBOX["ref_gear"]]   # crank -> output shaft speed
 GAP_REF = inputs.PRIMARY_RATIO * inputs.GEARBOX["ratios"][inputs.GEARBOX["ref_gear"]]  # output angle = referred x this
-STOP = np.degrees(inputs.PRIMARY_DAMPER["phi_stop"])
+N_PD = inputs.PRIMARY_DAMPER.get("ratio", 1.0)          # damper speed / crank speed
+STOP = np.degrees(inputs.PRIMARY_DAMPER["phi_stop"]) * N_PD   # bump stop AT THE DAMPER (5 deg)
 MEAS_T, MEAS_SLIP = 700.0, 3000.0
 
 TCAP = [120.0, 150.0, 177.6, 220.0, 260.0, 1e4]         # 1e4 = clutch never slips; 177.6 = 370 Nm at the clutch
 GAPS = [0.0, 5.0, 10.0, 15.0]                            # dog free play to each flank, deg at the output shaft
 CUTS = [0.033, 0.040, 0.050, 0.060, 0.071]               # ignition-cut duration (measured range)
 RPMS = [12000.0, 14000.0, 16000.0, 18000.0, 20000.0]
-FIELDS = ["set", "TCap", "gap", "cut", "rpm", "dmax", "dmin", "Tpd", "Tout", "Tout_f", "slip", "slip_neg",
+SKS = [0.75, 1.0, 1.25, 1.5, 2.0]                       # damper rate scale (set D)
+FIELDS = ["set", "TCap", "gap", "cut", "rpm", "sK", "dmax", "dmin", "Tpd", "Tout", "Tout_f", "slip", "slip_neg",
           "t_dmax", "contacts"]
 
 
 def cases():
     sh = inputs.SHIFT
-    base = dict(TCap=inputs.CLUTCH["T_cap"], gap=10.0, cut=sh["t_cut"], rpm=16000.0)
+    base = dict(TCap=inputs.CLUTCH["T_cap"], gap=10.0, cut=sh["t_cut"], rpm=16000.0, sK=1.0)
     out = []
     for T in TCAP:
         for g in GAPS:
@@ -53,6 +55,9 @@ def cases():
             out.append(dict(base, set="B", cut=c, gap=g))
     for r in RPMS:
         out.append(dict(base, set="C", rpm=r))
+    for sk in SKS:
+        for g in (0.0, 10.0):
+            out.append(dict(base, set="D", sK=sk, gap=g))
     return out
 
 
@@ -75,12 +80,15 @@ def overrides(c):
     tcc = c.get("TCc", inputs.CLUTCH["T_cap_coast"] if c["TCap"] < 1e3 else 1e4)
     o = [f"{CL}.TCap={c['TCap']}", f"{CL}.TCapCoast={tcc}", f"{GB}.gap={np.radians(c['gap']) / GAP_REF}",
          f"man.tT[5]={t0 + c['cut']}", f"man.tT[6]={t0 + c['cut'] + sh['dt_on']}",
-         f"man.vW[1]={c['rpm']}", f"man.vW[2]={c['rpm']}", f"w0={c['rpm'] * np.pi / 30}"]
+         f"man.vW[1]={c['rpm']}", f"man.vW[2]={c['rpm']}", f"w0={c['rpm'] * np.pi / 30}",
+         f"{PD}.damper.sK={c.get('sK', 1.0)}"]
+    if not c.get("stop", False):                      # sweep: no bump stop -> twist = travel the damper needs
+        o.append(f"{PD}.damper.kStop=0")
     return ",".join(o)
 
 
 def key(c):
-    return f"{c['set']}_{c['TCap']:g}_{c['gap']:g}_{c['cut'] * 1000:g}_{c['rpm']:g}"
+    return f"{c['set']}_{c['TCap']:g}_{c['gap']:g}_{c['cut'] * 1000:g}_{c['rpm']:g}_{c.get('sK', 1.0):g}"
 
 
 def smooth(x, t, win):
@@ -106,7 +114,8 @@ def run_case(c, keep=False):
     g = lambda k: np.interp(tg, t, col(k))
     t0 = inputs.SHIFT["t0"]
     m = (tg >= t0 - 0.05) & (tg <= t0 + 0.25)
-    dl, tpd, tout = np.degrees(g(f"{PD}.delta")), g(f"{PD}.tau"), g(f"{GB}.tau") / R_OUT
+    # damper twist and torque AT THE DAMPER (physical): angle x n, torque / n
+    dl, tpd, tout = np.degrees(g(f"{PD}.delta")) * N_PD, g(f"{PD}.tau") / N_PD, g(f"{GB}.tau") / R_OUT
     slip = smooth((g(f"{CRANK}.w") - g(f"{INPUT}.w")) * 30 / np.pi, tg, 2e-3)     # 2 ms mean removes the ripple
     tout_f = smooth(tout, tg, 2e-3)                                               # ~250 Hz sensor bandwidth
     cont = np.abs(tout) > 1.0
@@ -144,7 +153,8 @@ def save(done):
 
 # ------------------------------------------------------------------------------------------- figures
 def fig_timeseries(path):
-    base = dict(set="X", TCap=inputs.CLUTCH["T_cap"], gap=10.0, cut=inputs.SHIFT["t_cut"], rpm=16000.0)
+    base = dict(set="X", TCap=inputs.CLUTCH["T_cap"], gap=10.0, cut=inputs.SHIFT["t_cut"], rpm=16000.0, sK=1.0)
+    base = dict(base, stop=True)                      # time series with the bump stop active
     runs = [(f"anti-hopping clutch {base['TCap']:.0f} / {inputs.CLUTCH['T_cap_coast']:.1f} Nm", base),
             (f"no anti-hopping ({base['TCap']:.0f} Nm both ways)", dict(base, TCc=base["TCap"])),
             ("clutch never slips", dict(base, TCap=1e4))]
@@ -159,7 +169,7 @@ def fig_timeseries(path):
         ax[3].plot(d["t"][m], d["tout"][m], color=col, lw=0.7, label=lab)
     ax[0].set_ylabel("crank - input shaft [rpm]")
     ax[1].set_ylabel("clutch torque [Nm at crank]")
-    ax[2].set_ylabel("primary damper twist [deg]")
+    ax[2].set_ylabel("primary damper twist\nat the damper [deg]")
     for s in (STOP, -STOP):
         ax[2].axhline(s, color="k", ls="--", lw=0.8)
     ax[3].axhline(MEAS_T, color="k", ls=":", lw=0.8)
@@ -181,7 +191,7 @@ def fig_timeseries(path):
 
 
 def fig_maps(done, path):
-    fig, ax = plt.subplots(1, 3, figsize=(16, 4.8))
+    fig, ax = plt.subplots(1, 4, figsize=(21, 4.8))
     A = [r for r in done.values() if r["set"] == "A"]
     for g, col in zip(GAPS, ["#2ca02c", "#1f77b4", "#ff7f0e", "#d62728"]):
         rs = sorted([r for r in A if r["gap"] == g], key=lambda r: r["TCap"])
@@ -189,7 +199,7 @@ def fig_maps(done, path):
         ax[0].plot(x, [r["dmax"] for r in rs], "o-", color=col, label=f"dog free play +-{g:g} deg")
     ax[0].axhline(STOP, color="k", ls="--", lw=0.8)
     ax[0].set_xlabel("clutch slip torque TCap [Nm at crank]   (600 = never slips)")
-    ax[0].set_ylabel("max primary damper twist [deg]")
+    ax[0].set_ylabel("max damper twist at the damper [deg]")
     ax[0].set_title("A: clutch slip torque (16000 rpm, 40 ms cut)")
     B = [r for r in done.values() if r["set"] == "B"]
     for g, col in zip(GAPS, ["#2ca02c", "#1f77b4", "#ff7f0e", "#d62728"]):
@@ -206,6 +216,16 @@ def fig_maps(done, path):
     a2 = ax[2].twinx()
     a2.plot([r["rpm"] for r in C], [r["slip"] for r in C], "s--", color="#9467bd", label="max slip")
     a2.set_ylabel("max slip crank - input [rpm]", color="#9467bd")
+    D = [r for r in done.values() if r["set"] == "D"]
+    k0 = inputs.PRIMARY_DAMPER_PHYS["k_drive"] * np.pi / 180
+    for g, col in zip((0.0, 10.0), ["#2ca02c", "#ff7f0e"]):
+        rs = sorted([r for r in D if r["gap"] == g], key=lambda r: r["sK"])
+        ax[3].plot([k0 * r["sK"] for r in rs], [r["dmax"] for r in rs], "o-", color=col, label=f"drive side, play +-{g:g} deg")
+        ax[3].plot([k0 * r["sK"] for r in rs], [-r["dmin"] for r in rs], "s:", color=col, label=f"coast side (abs), play +-{g:g} deg")
+    ax[3].axhline(STOP, color="k", ls="--", lw=0.8)
+    ax[3].set_xlabel("damper rate, drive side [Nm/deg at the damper] (coast side scaled alike)")
+    ax[3].set_title(f"D: damper rate (TCap {inputs.CLUTCH['T_cap']:g} Nm, 16000 rpm, 40 ms)")
+    ax[3].legend(fontsize=7)
     for a in ax:
         a.grid(alpha=0.3)
     ax[0].legend(fontsize=8)
@@ -216,19 +236,21 @@ def fig_maps(done, path):
 
 
 def summary(done):
-    rows = sorted(done.values(), key=lambda r: (r["set"], r["TCap"], r["gap"], r["cut"], r["rpm"]))
+    rows = sorted(done.values(), key=lambda r: (r["set"], r["TCap"], r.get("sK", 1.0), r["gap"], r["cut"], r["rpm"]))
     L = ["# Upshift 4th -> 5th: sensitivity of the primary damper load", "",
-         f"Full chain, OpenModelica. Damper 4412 Nm/rad, friction {inputs.PRIMARY_DAMPER['T_fric']:g} Nm, "
-         f"bump stop +-{STOP:g} deg (contact counts in the twist; stop stiffness active). "
+         f"Full chain, OpenModelica. Damper 77 / 37 Nm/deg, friction {inputs.PRIMARY_DAMPER_PHYS['T_fric']:g} Nm, "
+         f"bump stop +-{STOP:g} deg - all AT THE DAMPER (basket speed); twist and damper torque below are at the damper "
+         f"(model is crank-referred: twist x {N_PD:g}, torque / {N_PD:g}). **Sweep runs without the bump stop: the twist is "
+         f"the travel the damper would need** (> {STOP:g} deg = stop contact). "
          f"Output-shaft torque is physical (referred torque / {R_OUT:.3f}); `Tout_f` is its 2 ms moving mean "
          f"(~250 Hz sensor bandwidth). Slip = crank - input shaft speed (normalised), 2 ms mean.", "",
-         "| set | TCap [Nm] | dog play [deg] | cut [ms] | rpm | damper max [deg] | damper min [deg] | damper torque [Nm] | "
-         "output shaft max [Nm] | (2 ms mean) | slip max [rpm] | slip min [rpm] | dog contacts |",
-         "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+         "| set | TCap [Nm crank] | dog play [deg] | cut [ms] | rpm | damper rate x | damper max [deg] | damper min [deg] | "
+         "damper torque [Nm] | output shaft max [Nm] | (2 ms mean) | slip max [rpm] | slip min [rpm] | dog contacts |",
+         "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for r in rows:
         tcap = "no slip" if r["TCap"] > 1e3 else f"{r['TCap']:.0f}"
         L.append(f"| {r['set']} | {tcap} | "
-                 f"{r['gap']:g} | {r['cut'] * 1000:.0f} | {r['rpm']:.0f} | {r['dmax']:.2f} | {r['dmin']:.2f} | {r['Tpd']:.0f} | "
+                 f"{r['gap']:g} | {r['cut'] * 1000:.0f} | {r['rpm']:.0f} | {r.get('sK', 1.0):g} | {r['dmax']:.2f} | {r['dmin']:.2f} | {r['Tpd']:.0f} | "
                  f"{r['Tout']:.0f} | {r['Tout_f']:.0f} | {r['slip']:.0f} | {r['slip_neg']:.0f} | {r['contacts']:.0f} |")
     with open(os.path.join(OUT, "summary.md"), "w") as fh:
         fh.write("\n".join(L) + "\n")

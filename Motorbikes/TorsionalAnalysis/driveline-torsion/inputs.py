@@ -5,8 +5,48 @@ Data source: Excel sheet "1D-Torsional System" (OneNote tab "Torsional Vibration
 Every value marked  # EST  is an assumption and has to be replaced / confirmed.
 
 Units: SI (kg m^2, N m/rad, N m s/rad, rad, s). The sheet values are copied in SI (first column).
+
+REFERRED COORDINATES. The model runs everything at crankshaft speed. The sheet (sections 1-2) is already
+referred. Any value measured on a component that turns at another speed is entered PHYSICALLY below and
+referred with its speed ratio n = omega_component / omega_crank (section 0):
+    J, k, c -> x n^2      torque T -> T n      angle phi -> phi / n      speed omega -> omega / n
+Results are converted back with the same n where they are reported at the component (e.g. damper twist).
 """
 import numpy as np
+
+# --------------------------------------------------------------------------------------------
+# 0) Speed ratios and referral to the crank (2026-12-16)
+# --------------------------------------------------------------------------------------------
+PRIMARY_RATIO = 0.48                       # clutch-basket speed / crank speed (data 2026-12-14)
+
+
+def ref_k(x, n):
+    """Stiffness, damping or inertia at speed ratio n -> crank-referred."""
+    return x * n**2
+
+
+def ref_T(T, n):
+    """Torque at speed ratio n -> crank-referred."""
+    return T * n
+
+
+def ref_phi(phi, n):
+    """Angle at speed ratio n -> crank-referred."""
+    return phi / n
+
+
+# Primary damper, PHYSICAL values at clutch-basket speed (data 2026-12-09 / 2026-12-15, confirmed
+# 2026-12-16 as measured at the basket). Referred values follow in section 4 (PRIMARY_DAMPER).
+PRIMARY_DAMPER_PHYS = dict(
+    n=PRIMARY_RATIO,
+    k_drive=77.0 * 180.0 / np.pi,          # Nm/rad at the damper (77 Nm/deg), drive side
+    k_coast=37.0 * 180.0 / np.pi,          # Nm/rad at the damper (37 Nm/deg), coast side
+    phi_stop=np.deg2rad(5.0),              # bump stop +-5 deg at the damper
+    T_fric=30.0,                           # Nm friction disc torque at the damper
+    phi_presl=np.deg2rad(0.05),            # pre-sliding twist of the disc at the damper          # EST
+)
+_PDn = PRIMARY_DAMPER_PHYS["n"]
+K_PD_REF = ref_k(PRIMARY_DAMPER_PHYS["k_drive"], _PDn)          # 1016 Nm/rad crank-referred (sheet: 1110)
 
 # --------------------------------------------------------------------------------------------
 # 1) Inertias  (node id = list index + 1)                                            [kg m^2]
@@ -62,7 +102,7 @@ ELEMENTS = [
     ("Segment5",            13, 14, 9.87e+05,   0.02, "L"),
     ("RotSD1",              14, 15, 2.38e+05,   0.03, "L"),
     ("RotSD2",              15, 16, 1.62e+05,   0.03, "L"),
-    ("Primary_Damper",      16, 17, 4.412e+03,  0.05, "S"),   # 77 Nm/deg (2026-12-09; sheet value was 1.11e3)
+    ("Primary_Damper",      16, 17, K_PD_REF,   0.05, "S"),   # 77 Nm/deg at the basket -> 1016 Nm/rad (sheet: 1.11e3)
     ("Disc_Package",        17, 18, 1.10e+05,   0.05, "L"),
     ("Clutch_to_Primary",   18, 19, 1.10e+05,   0.05, "L"),
     ("RotSD3",              19, 20, 2.72e+04,   0.03, "L"),
@@ -106,19 +146,21 @@ NONLINEAR = {
 #       dT_f/dt = (T_fric * ddelta - |ddelta| * T_f) / phi_presl    -> |T_f| <= T_fric (preload)
 #       (|ddelta| regularised as sqrt(ddelta^2 + w_eps^2) for the solvers)
 #   sK = 1 -> stage 1 rate = sheet value 1.11e3 Nm/rad.  Design variables: sK, T_fric.
-_k1 = 77.0 * 180.0 / np.pi                            # drive side 77 Nm/deg = 4412 Nm/rad (2026-12-09)
-_k1_coast = 37.0 * 180.0 / np.pi                      # coast side 37 Nm/deg = 2120 Nm/rad (2026-12-15)
-_dt = 5.0                                             # deg: table end (= bump stop)
-_phi = np.deg2rad([-_dt, -_dt / 2, 0.0, _dt / 2, _dt])
+#   All values below are CRANK-REFERRED, computed from PRIMARY_DAMPER_PHYS (section 0):
+#   77 / 37 Nm/deg at the basket -> 1016 / 488 Nm/rad; +-5 deg -> +-10.4 deg; 30 Nm -> 14.4 Nm.
+_P = PRIMARY_DAMPER_PHYS
+_phi_phys = _P["phi_stop"] * np.array([-1.0, -0.5, 0.0, 0.5, 1.0])         # table at the damper
+_T_phys = np.where(_phi_phys >= 0, _P["k_drive"] * _phi_phys, _P["k_coast"] * _phi_phys)
 PRIMARY_DAMPER = dict(
     element="Primary_Damper",
-    phi_pts=_phi,                                    # rad; asymmetric bilinear spring (2026-12-15):
-    T_pts=np.where(_phi >= 0, _k1 * _phi, _k1_coast * _phi),   # drive (+) 77 Nm/deg, coast (-) 37 Nm/deg
+    ratio=_P["n"],                                   # speed ratio, for reporting at the damper
+    phi_pts=ref_phi(_phi_phys, _P["n"]),             # rad, crank-referred; asymmetric bilinear spring
+    T_pts=ref_T(_T_phys, _P["n"]),                   # Nm, crank-referred; drive (+) / coast (-)
     sK=1.0,                                          # scale of the whole spring characteristic
-    phi_stop=np.deg2rad(5.0),                        # bump stop +-5 deg (2026-12-09)
-    k_stop=1.0e5,                                    # Nm/rad, bump stop stiffness                       # EST
-    T_fric=30.0,                                     # Nm, friction disc torque (2026-12-09: "30 friction damping")
-    phi_presl=np.deg2rad(0.05),                      # rad, pre-sliding twist of the friction disc
+    phi_stop=ref_phi(_P["phi_stop"], _P["n"]),       # bump stop, crank-referred (+-10.4 deg)
+    k_stop=1.0e5,                                    # Nm/rad crank-referred, bump stop stiffness        # EST
+    T_fric=ref_T(_P["T_fric"], _P["n"]),             # Nm crank-referred (14.4 Nm)
+    phi_presl=ref_phi(_P["phi_presl"], _P["n"]),     # rad crank-referred
     w_eps=0.01,                                      # rad/s, regularisation of |ddelta|
 )
 
@@ -206,7 +248,7 @@ def upshift(rpm=16000.0, t_cut=None, T_cap=None, ef=1.0, ripple=True, g_from=4, 
 #    in GEARBOX["ref_gear"] (EST); downstream of the gearbox everything stays in that referral and the
 #    gearbox block applies q = ratio(gear) / ratio(ref_gear) to the speed (and 1/q to the torque).
 # --------------------------------------------------------------------------------------------
-PRIMARY_RATIO = 0.48                       # clutch speed / crank speed (measured data 2026-12-14)
+# PRIMARY_RATIO: see section 0
 GEARBOX = dict(
     element="RotSD3",                      # PrimaryShaft -> SecondaryShaft; its k, c become the dog contact
     ratios={4: 0.80, 5: 0.87},             # output / input speed (data 2026-12-14)

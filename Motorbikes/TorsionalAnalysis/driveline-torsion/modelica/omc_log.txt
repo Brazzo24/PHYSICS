@@ -15,13 +15,13 @@ record SimulationResult
 LOG_SUCCESS       | info    | The initialization finished successfully without homotopy method.
 LOG_SUCCESS       | info    | The simulation finished successfully.
 ",
-    timeFrontend = 0.041455457,
-    timeBackend = 0.798256563,
-    timeSimCode = 0.04214048,
-    timeTemplates = 0.0631058779999999,
-    timeCompile = 10.853814355,
-    timeSimulation = 42.531486364,
-    timeTotal = 54.336956943
+    timeFrontend = 0.04767346,
+    timeBackend = 0.6036333119999999,
+    timeSimCode = 0.04971172,
+    timeTemplates = 0.06374771900000001,
+    timeCompile = 8.407879704,
+    timeSimulation = 34.187280367,
+    timeTotal = 43.363574402
 end SimulationResult;
 ""
 record SimulationResult
@@ -31,13 +31,13 @@ record SimulationResult
 LOG_SUCCESS       | info    | The initialization finished successfully without homotopy method.
 LOG_SUCCESS       | info    | The simulation finished successfully.
 ",
-    timeFrontend = 0.03438484,
-    timeBackend = 0.47766332300000003,
-    timeSimCode = 0.044298134,
-    timeTemplates = 0.04956245199999998,
-    timeCompile = 4.355723747,
-    timeSimulation = 33.639838015,
-    timeTotal = 38.601689166
+    timeFrontend = 0.036109758000000006,
+    timeBackend = 0.386837013,
+    timeSimCode = 0.028291918000000003,
+    timeTemplates = 0.034562801000000004,
+    timeCompile = 2.499433629,
+    timeSimulation = 22.15991238,
+    timeTotal = 25.145253339
 end SimulationResult;
 ""
 record SimulationResult
@@ -47,13 +47,13 @@ record SimulationResult
 LOG_SUCCESS       | info    | The initialization finished successfully without homotopy method.
 LOG_SUCCESS       | info    | The simulation finished successfully.
 ",
-    timeFrontend = 0.02513129,
-    timeBackend = 0.381911074,
-    timeSimCode = 0.046005642000000006,
-    timeTemplates = 0.046047017,
-    timeCompile = 3.340591532,
-    timeSimulation = 79.397466986,
-    timeTotal = 83.237229916
+    timeFrontend = 0.025766358000000003,
+    timeBackend = 0.351323117,
+    timeSimCode = 0.027475667000000002,
+    timeTemplates = 0.043021627,
+    timeCompile = 2.491919532,
+    timeSimulation = 71.312423606,
+    timeTotal = 74.252021879
 end SimulationResult;
 ""
 record SimulationResult
@@ -63,13 +63,13 @@ record SimulationResult
 LOG_SUCCESS       | info    | The initialization finished successfully without homotopy method.
 LOG_SUCCESS       | info    | The simulation finished successfully.
 ",
-    timeFrontend = 0.028297029,
-    timeBackend = 0.40682558100000005,
-    timeSimCode = 0.031617866,
-    timeTemplates = 0.049789445,
-    timeCompile = 4.115260773,
-    timeSimulation = 106.623737747,
-    timeTotal = 111.255617728
+    timeFrontend = 0.08058383200000001,
+    timeBackend = 0.879247242,
+    timeSimCode = 0.08227206000000001,
+    timeTemplates = 0.096127391,
+    timeCompile = 4.791838872,
+    timeSimulation = 80.717232765,
+    timeTotal = 86.647405124
 end SimulationResult;
 ""
 record SimulationResult
@@ -79,13 +79,13 @@ record SimulationResult
 LOG_SUCCESS       | info    | The initialization finished successfully without homotopy method.
 LOG_SUCCESS       | info    | The simulation finished successfully.
 ",
-    timeFrontend = 0.032860777,
-    timeBackend = 0.46686400699999997,
-    timeSimCode = 0.041524266000000004,
-    timeTemplates = 0.039074277000000004,
-    timeCompile = 2.966984152,
-    timeSimulation = 0.86460866,
-    timeTotal = 4.412006531
+    timeFrontend = 0.030882334,
+    timeBackend = 0.387848232,
+    timeSimCode = 0.030783698,
+    timeTemplates = 0.036339276000000004,
+    timeCompile = 2.583041622,
+    timeSimulation = 0.952212858,
+    timeTotal = 4.021258757
 end SimulationResult;
 ""
 record SimulationResult
@@ -95,12 +95,12 @@ record SimulationResult
 LOG_SUCCESS       | info    | The initialization finished successfully without homotopy method.
 LOG_SUCCESS       | info    | The simulation finished successfully.
 ",
-    timeFrontend = 0.025300558,
-    timeBackend = 0.388702322,
-    timeSimCode = 0.032575131,
-    timeTemplates = 0.037919278,
-    timeCompile = 2.930151649,
-    timeSimulation = 38.309851636,
-    timeTotal = 41.724588665
+    timeFrontend = 0.025156243000000002,
+    timeBackend = 0.340984713,
+    timeSimCode = 0.028258423,
+    timeTemplates = 0.045942297,
+    timeCompile = 2.65292019,
+    timeSimulation = 28.565674381,
+    timeTotal = 31.659022415
 end SimulationResult;
 ""
